@@ -1,0 +1,27 @@
+# docker compose up -d
+# The named volume keeps the WhatsApp session across restarts and image updates.
+services:
+  bot:
+    build: .
+    image: figurinhas-som-bot:latest
+    container_name: figurinhas-som
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      AUTH_DIR: /data/sessao
+      DATA_DIR: /data/dados
+      PAGE_HOST: 0.0.0.0
+    ports:
+      # Keep these off the public internet: put a reverse proxy with HTTPS in front, and set BOT_API_TOKEN.
+      - "127.0.0.1:3999:3999"
+      - "127.0.0.1:3998:3998"
+    volumes:
+      - bot-data:/data
+    # ffmpeg conversion is CPU heavy; one request at a time is what MAX_PARALLEL already assumes.
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+volumes:
+  bot-data:

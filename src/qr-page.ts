@@ -7,6 +7,7 @@ import { createServer, type Server } from 'node:http';
 import { spawn } from 'node:child_process';
 import QRCode from 'qrcode';
 import { log } from './terminal.js';
+import { authorized, bindHost, remoteMode } from './remote.js';
 
 export type LinkMode = 'qr' | 'phone';
 export type Pairing = { code: string; number: string; expiresAt: number };
@@ -39,8 +40,8 @@ export function normalizePairingNumber(raw: string): string | undefined {
   return cleaned;
 }
 
-const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>ربط البوت</title>
+export const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><!--API--><title>ربط البوت</title>
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;overflow-x:hidden;max-width:100%}
@@ -157,6 +158,7 @@ const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-
 <p class="foot">الصفحة تعمل على هذا الجهاز فقط، ولا تُفتح من الشبكة.</p>
 </div>
 <script>
+var API = window.__API || ''; // set by the Vercel build (scripts/build-web.mjs); empty on the bot's own page
 var state = { mode: 'qr', pairing: null, connected: false };
 var wantPhone = false; // ?metodo=telefone: a página abre direto no formulário do número
 var timer = null;
@@ -217,14 +219,14 @@ function apply(status){
   }
 }
 function poll(){
-  fetch('/estado', { cache: 'no-store' })
+  fetch(API + '/estado', { cache: 'no-store' })
     .then(function(r){ return r.json(); })
     .then(apply)
     .catch(function(){ var pill = el('pill'); pill.className = 'pill off'; pill.textContent = '● البوت مغلق'; })
     .then(function(){ setTimeout(poll, 1500); });
 }
 function post(url, body){
-  return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
+  return fetch(API + url, { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body || {}) }).then(function(r){
     return r.json().catch(function(){ return {}; }).then(function(data){ return { ok: r.ok, data: data }; });
   });
@@ -309,6 +311,11 @@ export function startQrPage(port: number, options: { open?: boolean; handlers?: 
       res.end(body);
     };
     const path = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    // Remote mode (PAGE_HOST=0.0.0.0 + BOT_API_TOKEN): the API needs the bearer token, the page itself stays open.
+    if (remoteMode() && path !== '/' && path !== '/index.html' && !authorized(req.headers)) {
+      send(401, 'application/json', JSON.stringify({ erro: 'unauthorized' }));
+      return;
+    }
     try {
       if (req.method === 'GET' && path === '/estado') {
         send(200, 'application/json', JSON.stringify(await estado()));
@@ -361,7 +368,7 @@ export function startQrPage(port: number, options: { open?: boolean; handlers?: 
       send(500, 'application/json', JSON.stringify({ erro: 'internal error' }));
     }
   });
-  server.listen(port, '127.0.0.1');
+  server.listen(port, bindHost());
   server.on('error', error => log.warn(`صفحة رمز QR (المنفذ ${port}) لم تُفتح`, `${error.message} · استخدم رمز QR في النافذة أو غيّر QR_PORT في .env`));
 }
 

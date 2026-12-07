@@ -1,0 +1,13 @@
+{
+  "name": "figurinhas-som-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Arabic web app (link page + inbox) for the sound-sticker WhatsApp bot. The bot itself runs as a separate long-running process.",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "node dev-server.mjs"
+  }
+}

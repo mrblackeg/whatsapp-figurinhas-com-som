@@ -18,6 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { INBOX_PAGE } from './inbox-page.js';
+import { authorized, bindHost, remoteMode } from './remote.js';
 
 export type InboxSticker = { webp: Buffer; audio?: Buffer; pack?: string; publisher?: string };
 export type InboxFile = { data: Buffer; name: string; type: string; fit: 'cortar' | 'inteiro' };
@@ -150,7 +151,11 @@ export function startLocalInbox(options: LocalInboxOptions): Server {
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors });
       res.end(JSON.stringify(body));
     };
-    if (checkCaller(req.headers, options.port)) { reply(403, { ok: false, erro: 'هذا الجهاز وحده يستطيع استخدام المدخل المحلي.' }); return; }
+    // Remote mode (PAGE_HOST=0.0.0.0 + BOT_API_TOKEN): a proxy calls this server, so the host check gives way to the token.
+    const remote = remoteMode();
+    if (remote) {
+      if (!authorized(req.headers)) { reply(401, { ok: false, erro: 'unauthorized' }); return; }
+    } else if (checkCaller(req.headers, options.port)) { reply(403, { ok: false, erro: 'هذا الجهاز وحده يستطيع استخدام المدخل المحلي.' }); return; }
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
     const path = (req.url ?? '').split('?')[0];
     if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
@@ -163,7 +168,7 @@ export function startLocalInbox(options: LocalInboxOptions): Server {
       res.end(INBOX_PAGE);
       return;
     }
-    if (!samePage(req.headers, options.port) && !sameToken(bearer(req.headers), options.token)) {
+    if (!remote && !samePage(req.headers, options.port) && !sameToken(bearer(req.headers), options.token)) {
       reply(401, { ok: false, erro: 'كلمة سر المدخل المحلي خاطئة. اعرفها بأمر "entrada" في نافذة البوت.' });
       return;
     }
@@ -194,6 +199,6 @@ export function startLocalInbox(options: LocalInboxOptions): Server {
       reply(500, { ok: false, erro: error instanceof Error ? error.message : 'Falha ao mandar a figurinha.' });
     }
   });
-  server.listen(options.port, '127.0.0.1');
+  server.listen(options.port, bindHost());
   return server;
 }
