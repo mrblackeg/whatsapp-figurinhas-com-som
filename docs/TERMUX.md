@@ -16,10 +16,17 @@ node -v
 يجب أن يظهر `v22.12` أو أحدث.
 
 ## 3. اجلب المشروع
+المشروع يجب أن يكون في `$HOME` (ذاكرة التطبيقات)، **لا** في التخزين المشترك `/storage/emulated/0/...`:
+ذلك الجزء من أندرويد لا يدعم الروابط الرمزية، فيفشل `npm ci` بخطأ `EACCES` على `node_modules/.bin`.
 ```bash
 cd ~
 git clone https://github.com/mrblackeg/whatsapp-figurinhas-com-som.git
 cd whatsapp-figurinhas-com-som
+```
+وإن كان المشروع منسوخاً في التخزين المشترك، انقله أولاً:
+```bash
+mkdir -p "$HOME/whatsapp-figurinhas-com-som" && cp -r /storage/emulated/0/scripts/whatsapp-figurinhas-com-som/. "$HOME/whatsapp-figurinhas-com-som"/
+cd "$HOME/whatsapp-figurinhas-com-som"
 ```
 
 ## 4. الإعداد مرة واحدة
@@ -78,6 +85,7 @@ BOT_API_TOKEN=ضع هنا سلسلة عشوائية طويلة
 
 ## 11. لو ظهرت مشكلة
 - **فشل `npm install` على sharp أو canvas**: متوقع، لا يعملان على أندرويد والبوت لا يحتاجهما. استخدم `npm ci --ignore-scripts` (السكربت يفعله تلقائياً).
+- **`npm ci` يفشل بـ `EACCES` على `syscall symlink` لملف في `node_modules/.bin`**: المشروع في التخزين المشترك الذي لا يدعم الروابط الرمزية. انقله إلى `$HOME` (انظر الخطوة 3). البديل الناقص إن أصررت: `npm ci --ignore-scripts --no-bin-links`، وفيه يعمل `npm start` لكن أي أمر يستدعي أداة من `node_modules` (مثل `npm run converter`) لن يجدها.
 - **`CANNOT LINK EXECUTABLE "node": library "libicui18n.so.79" not found`**: نسخة node تحتاج مكتبة ICU 79 والمثبتة أقدم. بهذا الترتيب حتى يعمل `node -v`:
 ```bash
 pkg install -y libicu && node -v

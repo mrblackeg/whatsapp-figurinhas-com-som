@@ -12,7 +12,30 @@ die() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 termux=0
 if [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ]; then termux=1; fi
 
-say "1/5 حزم النظام"
+say "1/6 مكان المشروع"
+# التخزين المشترك في أندرويد (/storage/emulated/0/...) لا يدعم الروابط الرمزية، وnpm يحتاجها في
+# node_modules/.bin. نجرّب الرابط فعلياً بدل تخمين المسار، لأن أي نظام ملفات بلا روابط يفشل بنفس الطريقة.
+probe="$PWD/.probe-symlink-$$"
+mkdir -p "$probe" || die "تعذّر الكتابة في $PWD. انسخ المشروع إلى مجلد في ذاكرة التطبيقات ثم أعد السكربت."
+if ln -s target "$probe/link" 2>/dev/null && [ -L "$probe/link" ]; then
+  rm -rf "$probe"
+  echo "  هذا المجلد يسمح بالروابط الرمزية"
+else
+  rm -rf "$probe"
+  die "هذا المجلد لا يسمح بالروابط الرمزية: $PWD
+أغلب الظن أنه في التخزين المشترك (/storage/emulated/0/...)، وهو لا يدعم الروابط، فيفشل npm بـ EACCES على node_modules/.bin.
+
+انسخ المشروع إلى ذاكرة التطبيقات ثم أعد السكربت:
+
+  mkdir -p \"\$HOME/whatsapp-figurinhas-com-som\" && cp -r \"$PWD\"/. \"\$HOME/whatsapp-figurinhas-com-som\"/
+  cd \"\$HOME/whatsapp-figurinhas-com-som\" && bash setup-termux.sh
+
+وإن أصررت على البقاء في التخزين المشترك، فهذا بديل ناقص:
+  npm ci --ignore-scripts --no-bin-links
+لن تُنشأ روابط node_modules/.bin، فيعمل npm start (لأنه يشغّل node مباشرة)، ويتعطل كل أمر يحتاج أداة محلية من node_modules مثل npm run converter (tsx)."
+fi
+
+say "2/6 حزم النظام"
 if [ "$termux" = 1 ] && have pkg; then
   pkg update -y >/dev/null 2>&1 || printf '  تحذير: تعذّر تحديث قوائم الحزم، سأكمل بالموجود.\n'
   # libicu وnpm حزمتان منفصلتان في Termux: بدون libicu لا يعمل node أصلاً،
@@ -25,7 +48,7 @@ else
   echo "  ليس تيرماكس: أتخطى pkg. تأكد أن Node 22.12+ و FFmpeg و npm مثبتة."
 fi
 
-say "2/5 تشغيل Node فعلياً"
+say "3/6 تشغيل Node فعلياً"
 have node || die "node غير موجود على PATH. ثبّته ثم أعد السكربت."
 node_out="$(node -v 2>&1)" || {
   printf '%s\n' "$node_out" | head -3
@@ -70,14 +93,14 @@ else
 ثم أعد: bash setup-termux.sh"
 fi
 
-say "3/5 تبعيات المشروع"
+say "4/6 تبعيات المشروع"
 # sharp و canvas يبنيان مكتبات أصلية لا تعمل على أندرويد، والبوت لا يحتاجهما:
 # التثبيت يتخطى سكربتات البناء، والتحويل يستخدم ffmpeg النظام.
 npm ci --ignore-scripts --no-audit --no-fund \
   || die "تعذّر تثبيت تبعيات المشروع.
 جرّب: npm cache clean --force، ثم أعد: bash setup-termux.sh"
 
-say "4/5 ملف الإعدادات"
+say "5/6 ملف الإعدادات"
 if [ -f .env ]; then
   echo "  .env موجود بالفعل، لن ألمسه."
 else
@@ -104,7 +127,7 @@ else
 fi
 mkdir -p "$HOME/.figurinhas/sessao" "$HOME/.figurinhas/dados" || die "تعذّر إنشاء مجلد البيانات في ~/.figurinhas"
 
-say "5/5 تمّت التهيئة."
+say "6/6 تمّت التهيئة."
 cat <<'NEXT'
 الخطوة التالية:
 
