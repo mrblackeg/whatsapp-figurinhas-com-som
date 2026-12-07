@@ -1,52 +1,83 @@
 #!/usr/bin/env bash
 # تهيئة البوت على أندرويد (Termux) أو على أي لينكس. شغّله من مجلد المشروع:
 #   bash setup-termux.sh
-set -euo pipefail
+# يتوقف عند أول خطأ ويقول بالعربية ما يجب فعله، ولا يكمل أبداً ببيئة ناقصة.
+set -Eeuo pipefail
+trap 'printf "\n\033[31mتوقّف السكربت عند: %s\033[0m\n" "$BASH_COMMAND" >&2' ERR
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 have() { command -v "$1" >/dev/null 2>&1; }
+die() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 
 termux=0
 if [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ]; then termux=1; fi
 
-say "1/4 حزم النظام"
+say "1/5 حزم النظام"
 if [ "$termux" = 1 ] && have pkg; then
-  pkg update -y >/dev/null 2>&1 || true
-  pkg install -y nodejs-lts ffmpeg git || pkg install -y nodejs ffmpeg git
+  pkg update -y >/dev/null 2>&1 || printf '  تحذير: تعذّر تحديث قوائم الحزم، سأكمل بالموجود.\n'
+  # libicu وnpm حزمتان منفصلتان في Termux: بدون libicu لا يعمل node أصلاً،
+  # وبدون npm لا يوجد أمر npm (لا يأتي داخل حزمة nodejs-lts).
+  pkg install -y nodejs-lts npm libicu ffmpeg git \
+    || pkg install -y nodejs npm libicu ffmpeg git \
+    || die "تعذّر تثبيت الحزم. شغّل: pkg update -y && pkg install -y nodejs-lts npm libicu ffmpeg git
+ثم أعد: bash setup-termux.sh"
 else
-  echo "  ليس تيرماكس: أتخطى pkg. تأكد أن Node 22.12+ و FFmpeg مثبتان."
+  echo "  ليس تيرماكس: أتخطى pkg. تأكد أن Node 22.12+ و FFmpeg و npm مثبتة."
 fi
 
-say "2/4 Node و FFmpeg"
-if ! have node; then echo "  Node غير مثبت."; exit 1; fi
+say "2/5 تشغيل Node فعلياً"
+have node || die "node غير موجود على PATH. ثبّته ثم أعد السكربت."
+node_out="$(node -v 2>&1)" || {
+  printf '%s\n' "$node_out" | head -3
+  case "$node_out" in
+    *"libicu"*|*"CANNOT LINK EXECUTABLE"*)
+      die "node لا يعمل: مكتبة ICU غير مطابقة.
+السبب: نسخة node مثبتة لمكتبة ICU 79، والمثبتة على الجهاز أقدم.
+عالجه بهذا الترتيب، وأعد السكربت بعد كل خطوة:
+
+  pkg install -y libicu && node -v
+  pkg upgrade -y && node -v
+  apt-get install -y --reinstall libicu nodejs-lts && node -v
+
+ثم: bash setup-termux.sh" ;;
+    *)
+      die "node لا يعمل. أصلح الخطأ أعلاه ثم أعد: bash setup-termux.sh" ;;
+  esac
+}
+echo "  node $node_out"
 node -e 'const [a,b]=process.versions.node.split(".").map(Number);
-  if (a < 22 || (a === 22 && b < 12)) { console.error("  تحتاج Node 22.12 أو أحدث، عندك " + process.versions.node); process.exit(1); }'
-echo "  node $(node -v)"
+  if (a < 22 || (a === 22 && b < 12)) { console.error("  تحتاج Node 22.12 أو أحدث، عندك " + process.versions.node); process.exit(1); }' \
+  || die "نسخة Node قديمة. ثبّت nodejs-lts ثم أعد: bash setup-termux.sh"
+have npm || die "npm غير موجود. شغّل: pkg install -y npm، ثم أعد: bash setup-termux.sh"
+echo "  npm $(npm -v 2>/dev/null || echo '?')"
 
 if have ffmpeg && have ffprobe; then
   echo "  ffmpeg $(ffmpeg -version 2>/dev/null | head -1 | cut -d' ' -f3)"
-  # الملصق المتحرك يحتاج libwebp_anim، والصوت يحتاج libopus. نسخة ffmpeg الناقصة تفشل عند أول تحويل.
+  # الملصق المتحرك يحتاج libwebp_anim، والصوت يحتاج libopus. نسخة ناقصة تفشل عند أول تحويل.
   encoders="$(ffmpeg -hide_banner -encoders 2>/dev/null || true)"
   missing=""
   for e in libwebp_anim libopus; do
     grep -q "[[:space:]]$e[[:space:]]" <<<"$encoders" || missing="$missing $e"
   done
   if [ -n "$missing" ]; then
-    echo "  تحذير: نسخة ffmpeg هذه تفتقد:$missing"
-    echo "  ثبّت ffmpeg كاملاً: pkg install -y ffmpeg  (وحذف أي نسخة قديمة)، ثم أعد هذا السكربت."
-  else
-    echo "  ffmpeg كامل (libwebp_anim و libopus موجودان)"
+    die "نسخة ffmpeg هذه تفتقد:$missing ولن يصنع ملصقاً صوتياً.
+شغّل: pkg install -y --reinstall ffmpeg
+ثم أعد: bash setup-termux.sh"
   fi
+  echo "  ffmpeg كامل (libwebp_anim و libopus موجودان)"
 else
-  echo "  تحذير: ffmpeg أو ffprobe غير موجود على PATH. على Termux: pkg install -y ffmpeg"
+  die "ffmpeg أو ffprobe غير موجود على PATH. على Termux: pkg install -y ffmpeg
+ثم أعد: bash setup-termux.sh"
 fi
 
-say "3/4 تبعيات المشروع"
+say "3/5 تبعيات المشروع"
 # sharp و canvas يبنيان مكتبات أصلية لا تعمل على أندرويد، والبوت لا يحتاجهما:
 # التثبيت يتخطى سكربتات البناء، والتحويل يستخدم ffmpeg النظام.
-npm ci --ignore-scripts --no-audit --no-fund
+npm ci --ignore-scripts --no-audit --no-fund \
+  || die "تعذّر تثبيت تبعيات المشروع.
+جرّب: npm cache clean --force، ثم أعد: bash setup-termux.sh"
 
-say "4/4 ملف الإعدادات"
+say "4/5 ملف الإعدادات"
 if [ -f .env ]; then
   echo "  .env موجود بالفعل، لن ألمسه."
 else
@@ -68,12 +99,12 @@ else
       t = re.test(t) ? t.replace(re, line) : t.replace(/\n?$/, "\n" + line + "\n");
     }
     fs.writeFileSync(".env", t);
-  '
+  ' || die "تعذّر إنشاء .env. انسخه يدوياً: cp .env.example .env"
   echo "  أنشأت .env بقيم تناسب الهاتف (الجلسة والبيانات في ~/.figurinhas)."
 fi
-mkdir -p "$HOME/.figurinhas/sessao" "$HOME/.figurinhas/dados"
+mkdir -p "$HOME/.figurinhas/sessao" "$HOME/.figurinhas/dados" || die "تعذّر إنشاء مجلد البيانات في ~/.figurinhas"
 
-say "تمّت التهيئة."
+say "5/5 تمّت التهيئة."
 cat <<'NEXT'
 الخطوة التالية:
 
