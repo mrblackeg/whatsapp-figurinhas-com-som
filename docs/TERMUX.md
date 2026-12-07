@@ -10,7 +10,7 @@
 ## 2. حدّث الحزم وثبّت المتطلبات
 ```bash
 pkg update -y && pkg upgrade -y
-pkg install -y nodejs-lts ffmpeg git
+pkg install -y nodejs-lts npm libicu ffmpeg git
 node -v
 ```
 يجب أن يظهر `v22.12` أو أحدث.
@@ -78,6 +78,12 @@ BOT_API_TOKEN=ضع هنا سلسلة عشوائية طويلة
 
 ## 11. لو ظهرت مشكلة
 - **فشل `npm install` على sharp أو canvas**: متوقع، لا يعملان على أندرويد والبوت لا يحتاجهما. استخدم `npm ci --ignore-scripts` (السكربت يفعله تلقائياً).
+- **`CANNOT LINK EXECUTABLE "node": library "libicui18n.so.79" not found`**: نسخة node تحتاج مكتبة ICU 79 والمثبتة أقدم. بهذا الترتيب حتى يعمل `node -v`:
+```bash
+pkg install -y libicu && node -v
+pkg upgrade -y && node -v
+apt-get install -y --reinstall libicu nodejs-lts && node -v
+```
 - **`ffmpeg not found`**: `pkg install ffmpeg`، أو ضع المسار في `.env` بـ `FFMPEG_PATH=/data/data/com.termux/files/usr/bin/ffmpeg`.
 - **الصفحة لا تفتح**: تأكد أن البوت يعمل في Termux، وأن `PAGE_HOST=127.0.0.1` في `.env`.
 - **البوت يتوقف عند إطفاء الشاشة**: راجع الخطوة 7.

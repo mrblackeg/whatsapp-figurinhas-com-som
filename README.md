@@ -73,7 +73,7 @@ npm start
 ## على أندرويد (Termux)
 
 ```bash
-pkg install -y nodejs-lts ffmpeg git
+pkg install -y nodejs-lts npm libicu ffmpeg git
 git clone https://github.com/mrblackeg/whatsapp-figurinhas-com-som.git
 cd whatsapp-figurinhas-com-som
 bash setup-termux.sh      # الحزم والتبعيات وملف .env، مرة واحدة
