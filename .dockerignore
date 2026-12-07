@@ -1,0 +1,7 @@
+node_modules
+web
+sessao
+dados
+logs
+.git
+*.log

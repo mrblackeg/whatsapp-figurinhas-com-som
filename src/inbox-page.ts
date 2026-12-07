@@ -4,7 +4,7 @@
  * Only opens on this computer. The page talks to its own server (same origin), no password.
  */
 export const INBOX_PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>إرسال ملصقات</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><!--API--><title>إرسال ملصقات</title>
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;overflow-x:hidden;max-width:100%}
@@ -64,6 +64,7 @@ export const INBOX_PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta 
 <p class="foot">الصفحة تعمل على هذا الجهاز فقط، وتحتاج البوت مفتوحًا.</p>
 </div>
 <script>
+var API = window.__API || ''; // set by the Vercel build (scripts/build-web.mjs); empty on the bot's own page
 var SOM = /\\.(ogg|opus|mp3|m4a|aac|wav)$/i;
 var base = function(n){ return n.replace(/\\.[^.]+$/, '').toLowerCase(); };
 var lista = document.getElementById('lista'), zona = document.getElementById('zona'), input = document.getElementById('arquivos');
@@ -71,7 +72,7 @@ var fila = Promise.resolve();
 
 function estado(){
   var pill = document.getElementById('estado'), aviso = document.getElementById('aviso');
-  fetch('/estado', { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(s){
+  fetch(API + '/estado', { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(s){
     pill.className = 'pill ' + (s.online ? 'on' : 'off');
     pill.textContent = s.online ? '● متصل' : '● البوت غير متصل';
     aviso.hidden = !!s.online;
@@ -132,7 +133,7 @@ function receber(arquivos){
         return enviar({ nome: f.name + ' + ' + som.name, fazer: function(){
           return base64(f).then(function(webp){
             return base64(som).then(function(audio){
-              return fetch('/figurinha', { method: 'POST', headers: { 'content-type': 'application/json' },
+              return fetch(API + '/figurinha', { method: 'POST', headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ webp: webp, audio: audio }) });
             });
           });
@@ -142,7 +143,7 @@ function receber(arquivos){
       var inteiro = document.getElementById('inteiro').checked;
       fila = fila.then(function(){
         return enviar({ nome: f.name, fazer: function(){
-          return fetch('/arquivo?ajuste=' + (inteiro ? 'inteiro' : 'cortar'), { method: 'POST',
+          return fetch(API + '/arquivo?ajuste=' + (inteiro ? 'inteiro' : 'cortar'), { method: 'POST',
             headers: { 'content-type': f.type || 'application/octet-stream', 'x-nome': encodeURIComponent(f.name) }, body: f });
         } });
       });

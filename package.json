@@ -23,7 +23,8 @@
     "bench": "tsx scripts/bench.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "build:web": "node --import tsx scripts/build-web.mjs"
   },
   "dependencies": {
     "@tobyg74/tiktok-api-dl": "1.3.7",
