@@ -28,7 +28,7 @@ import { downloadFromLink, LinkError, PLATFORM_NAME, youtubeStart, type FoundLin
 import { FloodGuard, Pacer, RateLimiter } from './limits.js';
 import { PendingStore, slimMessage, type PendingJob } from './pending.js';
 import { FairQueue, TimeoutError, withTimeout, type AddResult, type RefusalReason } from './queue.js';
-import { clearPairing, markConnected, normalizePairingNumber, setLinkMode, setPairing, setQr, startQrPage,
+import { clearPairing, markConnected, normalizePairingNumber, resetLinkState, setLinkMode, setPairing, setQr, startQrPage,
   type Pairing } from './qr-page.js';
 import { InboxError, isWebp, loadOrCreateToken, startLocalInbox, type InboxFile, type InboxResult, type InboxSticker } from './local-inbox.js';
 import { forgetWhatsAppVersion, whatsAppVersion } from './wa-version.js';
@@ -1654,8 +1654,40 @@ function startPairingWaiter(): PairingWaiter {
  */
 async function resetSessionIfUnlinked(): Promise<void> {
   if (sessionRegistered) return;
+  await wipeSession();
+}
+
+/** Deletes the stored WhatsApp session and forgets that it was registered. */
+async function wipeSession(): Promise<void> {
   try { await rm(AUTH_DIR, { recursive: true, force: true }); } catch { /* já não existe */ }
   await mkdir(AUTH_DIR, { recursive: true });
+  sessionRegistered = false;
+}
+
+/**
+ * Page: "close the session and start a new one". Works from any state, including a stuck or half-linked one:
+ * the socket is logged out (so the phone drops the linked device), the stored session is wiped, and a fresh
+ * socket produces a new QR.
+ */
+async function restartSession(): Promise<void> {
+  linkMode = 'qr';
+  pairingNumber = undefined;
+  pairingWaiter = undefined;
+  clearPairing();
+  resetLinkState();
+  clearTimeout(reconnectTimer);
+  const previous = socket;
+  socket = undefined as unknown as WASocket;
+  if (previous) {
+    try { await previous.logout('closing the session from the page'); }
+    catch { try { previous.end(undefined); } catch { /* já caiu */ } }
+  }
+  online = false;
+  connectedOnce = false;
+  qrShown = false;
+  await wipeSession();
+  log.warn('session closed from the page', 'starting a fresh one, new QR on the way');
+  await connect();
 }
 
 /** Asks WhatsApp for the 8-digit code of this number and hands it to the page. */
@@ -1698,7 +1730,7 @@ async function switchToQr(): Promise<void> {
   await connect();
 }
 
-const linkHandlers = { pair: pairWithNumber, useQr: switchToQr };
+const linkHandlers = { pair: pairWithNumber, useQr: switchToQr, restart: restartSession };
 
 // ---------------------------------------------------------------- entrada local (figurinha pronta vinda deste computador)
 
