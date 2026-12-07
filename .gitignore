@@ -10,3 +10,7 @@ saida/
 .versao
 # Pedidos pendentes e registro de erros (tem conteúdo de mensagens: nunca publique).
 dados/
+
+# Vercel CLI: project link and pulled env
+web/.vercel
+web/.env*
