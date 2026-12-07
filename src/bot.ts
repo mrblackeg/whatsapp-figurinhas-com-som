@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
@@ -1647,6 +1647,17 @@ function startPairingWaiter(): PairingWaiter {
   return pairingWaiter;
 }
 
+/**
+ * A refused pairing attempt leaves creds behind with `me` already set (Baileys writes them inside
+ * requestPairingCode), and the next socket then looks half-registered and gets closed again. Before a pairing
+ * attempt, and after a refused one, the unlinked session is wiped so every attempt starts clean.
+ */
+async function resetSessionIfUnlinked(): Promise<void> {
+  if (sessionRegistered) return;
+  try { await rm(AUTH_DIR, { recursive: true, force: true }); } catch { /* já não existe */ }
+  await mkdir(AUTH_DIR, { recursive: true });
+}
+
 /** Asks WhatsApp for the 8-digit code of this number and hands it to the page. */
 async function requestPairingCode(current: WASocket, number: string): Promise<Pairing> {
   const code = await current.requestPairingCode(number);
@@ -1667,6 +1678,7 @@ async function pairWithNumber(number: string): Promise<Pairing> {
   const previous = socket;
   socket = undefined as unknown as WASocket;
   try { previous?.end(undefined); } catch { /* already closed */ }
+  await resetSessionIfUnlinked();
   await connect(digits);
   const timeout = new Promise<Pairing>((_, reject) => setTimeout(() => reject(new Error('pairing timeout')), 25_000));
   return Promise.race([waiter.promise, timeout]);
@@ -1857,21 +1869,37 @@ async function connect(pairNumber?: string): Promise<void> {
   const current = makeWASocket({ version, auth: state, logger, markOnlineOnConnect: false, syncFullHistory: false });
   socket = current;
   current.ev.on('creds.update', () => { saveCreds().catch(error => logError('não consegui salvar a sessão do WhatsApp', error, technicalText(error))); });
-  if (pairNumber) {
-    linkMode = 'phone';
-    pairingNumber = pairNumber;
+  // WhatsApp closes the socket when the code is asked for before the handshake finished, so the request goes
+  // out on the first QR (the handshake is done by then). The timer is the fallback for a server that sends no QR.
+  let pairingAsked = false;
+  const askPairingCode = () => {
+    if (pairingAsked || !pairNumber || linkMode !== 'phone') return;
+    pairingAsked = true;
     void requestPairingCode(current, pairNumber).then(pairing => {
       pairingWaiter?.resolve(pairing);
       pairingWaiter = undefined;
     }).catch(error => {
-      log.warn('pairing code failed', technicalText(error));
+      const status = (error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
+      log.warn('pairing code failed', `${technicalText(error)} · status ${status ?? 'sem código'}`);
       pairingWaiter?.reject(error instanceof Error ? error : new Error(String(error)));
       pairingWaiter = undefined;
-      if (socket === current) { linkMode = 'qr'; setLinkMode('qr'); }
+      if (socket === current) {
+        // One attempt per request: no automatic retry, and the half-written session goes away.
+        linkMode = 'qr';
+        pairingNumber = undefined;
+        clearPairing();
+        setLinkMode('qr');
+        void resetSessionIfUnlinked();
+      }
     });
+  };
+  if (pairNumber) {
+    linkMode = 'phone';
+    pairingNumber = pairNumber;
+    setTimeout(askPairingCode, 4_000);
   }
   current.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
-    if (qr) showQr(qr);
+    if (qr) { showQr(qr); askPairingCode(); }
     if (connection === 'open') {
       reconnectAttempt = 0;
       tooOldInARow = 0;
@@ -1914,7 +1942,10 @@ async function connect(pairNumber?: string): Promise<void> {
       }
       if (rejectedLink) {
         pairingNumber = undefined;
+        linkMode = 'qr';
         clearPairing();
+        setLinkMode('qr');
+        void resetSessionIfUnlinked();
         log.warn('whatsapp refused the number', 'the page keeps the error and a fresh QR is generated');
       }
       // Versão velha: pergunta a atual de novo antes de reconectar.
