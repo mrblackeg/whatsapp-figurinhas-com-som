@@ -70,6 +70,21 @@ npm start
 
 في المستودع أيضًا ملفات تشغيل بنقرة واحدة لنظامي ويندوز (`INICIAR-WINDOWS.bat`) وماك ولينكس (`iniciar-mac-linux.sh`) وأندرويد عبر Termux (`iniciar-termux.sh`)، لكن نصوصها ورسائلها بالبرتغالية.
 
+## على أندرويد (Termux)
+
+```bash
+pkg install -y nodejs-lts ffmpeg git
+git clone https://github.com/mrblackeg/whatsapp-figurinhas-com-som.git
+cd whatsapp-figurinhas-com-som
+bash setup-termux.sh      # الحزم والتبعيات وملف .env، مرة واحدة
+termux-wake-lock          # حتى لا يوقف أندرويد البوت
+npm start
+```
+
+ثم افتح `http://127.0.0.1:3999` في متصفح الهاتف وامسح رمز QR من واتساب.
+الجلسة والبيانات في `~/.figurinhas`، والتشغيل التلقائي بعد إعادة تشغيل الهاتف عبر Termux:Boot.
+الخطوات الكاملة، والنفق الاختياري لربطه بموقع Vercel، وحل المشكلات: [docs/TERMUX.md](docs/TERMUX.md).
+
 ## ربط رقم واتساب
 
 **بالرمز (QR):** افتح واتساب في هاتف البوت، ثم **الإعدادات › الأجهزة المرتبطة › ربط جهاز**، وامسح الرمز الظاهر في الطرفية أو في الصفحة المحلية.

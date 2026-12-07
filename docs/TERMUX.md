@@ -1,0 +1,83 @@
+# التشغيل على أندرويد (Termux)
+
+البوت يعمل داخل الهاتف: يستقبل رسائل واتساب، يحوّل الوسائط بـ ffmpeg، ويعرض صفحة الربط على
+`http://127.0.0.1:3999` في متصفح الهاتف نفسه. لا يحتاج حاسوبًا ولا نفقًا.
+
+## 1. ثبّت Termux
+نزّل Termux من F-Droid: `https://f-droid.org/packages/com.termux/`
+نسخة متجر Play قديمة ولا تعمل مع هذه الخطوات.
+
+## 2. حدّث الحزم وثبّت المتطلبات
+```bash
+pkg update -y && pkg upgrade -y
+pkg install -y nodejs-lts ffmpeg git
+node -v
+```
+يجب أن يظهر `v22.12` أو أحدث.
+
+## 3. اجلب المشروع
+```bash
+cd ~
+git clone https://github.com/mrblackeg/whatsapp-figurinhas-com-som.git
+cd whatsapp-figurinhas-com-som
+```
+
+## 4. الإعداد مرة واحدة
+```bash
+bash setup-termux.sh
+```
+السكربت يثبّت الحزم، يثبّت تبعيات المشروع، وينشئ `.env` بالجلسة والبيانات في `~/.figurinhas`.
+
+## 5. شغّل البوت
+```bash
+termux-wake-lock
+npm start
+```
+
+## 6. اربط واتساب
+افتح في متصفح الهاتف:
+```bash
+termux-open-url http://127.0.0.1:3999
+```
+ثم على واتساب في الهاتف: **الإعدادات › الأجهزة المرتبطة › ربط جهاز**، وامسح رمز QR.
+لو أردت الربط برقم بدل الرمز: اختر «رقم الهاتف» في الصفحة واكتب رقم البوت.
+
+## 7. امنع أندرويد من إيقاف البوت
+```bash
+termux-wake-lock
+```
+وأيضاً من إشعار Termux: اسحب الإشعار واضغط **Acquire wakelock**. بدونه يوقف النظام العملية عند إطفاء الشاشة.
+
+## 8. شغّله تلقائياً بعد إعادة تشغيل الهاتف
+```bash
+pkg install -y termux-boot
+mkdir -p ~/.termux/boot
+cp .termux/boot/figurinhas.sh ~/.termux/boot/
+chmod +x ~/.termux/boot/figurinhas.sh
+```
+افتح تطبيق **Termux:Boot** مرة واحدة بعد التثبيت. السجل في `~/.figurinhas/boot.log`.
+
+## 9. أين تُحفظ البيانات
+- `~/.figurinhas/sessao` — جلسة واتساب. مثل تسجيل الدخول: لا تشاركها ولا تنسخها لجهاز آخر.
+- `~/.figurinhas/dados` — الطلبات المعلقة، سجل الأخطاء، إعدادات المجموعات.
+انسخ المجلدين قبل تغيير الهاتف، وإلا ستحتاج إلى ربط واتساب من جديد.
+
+## 10. اختياري: افتحه للموقع على Vercel
+الموقع على Vercel يحتاج عنوانًا عامًا يصل إلى الهاتف.
+```bash
+pkg install -y cloudflared
+cloudflared tunnel --url http://127.0.0.1:3999
+```
+انسخ الرابط الذي يظهر (`https://...trycloudflare.com`). ثم في `.env`:
+```
+PAGE_HOST=0.0.0.0
+BOT_API_TOKEN=ضع هنا سلسلة عشوائية طويلة
+```
+وفي Vercel: `BOT_BASE_URL` = رابط النفق، و`BOT_INBOX_URL` = نفق ثانٍ على المنفذ 3998، و`BOT_API_TOKEN` = نفس السلسلة.
+أعد تشغيل البوت بعد تعديل `.env`.
+
+## 11. لو ظهرت مشكلة
+- **فشل `npm install` على sharp أو canvas**: متوقع، لا يعملان على أندرويد والبوت لا يحتاجهما. استخدم `npm ci --ignore-scripts` (السكربت يفعله تلقائياً).
+- **`ffmpeg not found`**: `pkg install ffmpeg`، أو ضع المسار في `.env` بـ `FFMPEG_PATH=/data/data/com.termux/files/usr/bin/ffmpeg`.
+- **الصفحة لا تفتح**: تأكد أن البوت يعمل في Termux، وأن `PAGE_HOST=127.0.0.1` في `.env`.
+- **البوت يتوقف عند إطفاء الشاشة**: راجع الخطوة 7.

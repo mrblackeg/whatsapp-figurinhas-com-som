@@ -18,6 +18,7 @@ const routes = {
   '/api/link/parear': './api/link/parear.js',
   '/api/link/parear/reenviar': './api/link/parear/reenviar.js',
   '/api/link/modo': './api/link/modo.js',
+  '/api/link/reiniciar': './api/link/reiniciar.js',
   '/api/inbox/estado': './api/inbox/estado.js',
   '/api/inbox/figurinha': './api/inbox/figurinha.js',
   '/api/inbox/arquivo': './api/inbox/arquivo.js',

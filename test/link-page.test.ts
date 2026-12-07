@@ -6,6 +6,7 @@ const PORT = 4157;
 const base = `http://127.0.0.1:${PORT}`;
 const asked: string[] = [];
 let modeQr = 0;
+let restarts = 0;
 
 const handlers = {
   pair: async (number: string): Promise<Pairing> => {
@@ -13,6 +14,7 @@ const handlers = {
     return { code: '48219037', number, expiresAt: Date.now() + 180_000 };
   },
   useQr: async () => { modeQr += 1; },
+  restart: async () => { restarts += 1; },
 };
 
 startQrPage(PORT, { handlers });
@@ -76,6 +78,22 @@ test('link page: a pairing code in the state survives a reload', async () => {
     assert.equal(state.mode, 'phone');
     assert.equal(state.pairing.code, '12345678');
     assert.ok(state.pairing.expiresAt > Date.now());
+});
+
+test('link page: the reset button is on the page, with its confirmation', async () => {
+    const html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /إغلاق الجلسة وبدء واحدة جديدة/, 'reset button label');
+    assert.match(html, /id="confirm"/, 'confirmation sheet');
+    assert.match(html, /إغلاق الجلسة الحالية؟/, 'confirmation title');
+    assert.match(html, /id="confirm-no"/, 'cancel button');
+});
+
+test('link page: closing the session reaches the handler from any state', async () => {
+    const before = restarts;
+    const answer = await post('/reiniciar', {});
+    assert.equal(answer.status, 200);
+    assert.equal(answer.body.ok, true);
+    assert.equal(restarts, before + 1);
 });
 
 test('link page: connected state', async () => {
