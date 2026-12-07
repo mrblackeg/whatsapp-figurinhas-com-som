@@ -120,7 +120,7 @@ function lengthFields(data: Uint8Array): [number, Uint8Array][] {
     else if (wire === 1) pos += 8;
     else if (wire === 5) pos += 4;
     else if (wire === 2) { const size = varintAt(); fields.push([field, data.subarray(pos, pos + size)]); pos += size; }
-    else throw new Error(`tipo de campo ${wire} não suportado`);
+    else throw new Error(`نوع الحقل ${wire} غير مدعوم`);
     if (pos > data.length) throw new Error('protobuf truncado');
   }
   return fields;
@@ -181,13 +181,13 @@ export function installSoundStickerDecoder(): void {
  */
 export async function createStreamingSidecar(audio: Buffer, mediaKey: Uint8Array, fileEncSha256: Uint8Array): Promise<Buffer> {
   const { iv, cipherKey, macKey } = await getMediaKeys(Buffer.from(mediaKey), 'audio');
-  if (!iv || !cipherKey || !macKey) throw new Error('Não consegui derivar as chaves do áudio.');
+  if (!iv || !cipherKey || !macKey) throw new Error('لم أستطع اشتقاق مفاتيح الصوت.');
   const cipher = createCipheriv('aes-256-cbc', cipherKey, iv);
   const encrypted = Buffer.concat([cipher.update(audio), cipher.final()]);
   const mac = createHmac('sha256', macKey).update(iv).update(encrypted).digest().subarray(0, 10);
   const hash = createHash('sha256').update(encrypted).update(mac).digest();
   if (hash.length !== fileEncSha256.length || !timingSafeEqual(hash, Buffer.from(fileEncSha256)))
-    throw new Error('O áudio cifrado não confere com o que foi enviado ao servidor.');
+    throw new Error('الصوت المشفّر لا يطابق ما أُرسل إلى الخادم.');
   const parts: Buffer[] = [];
   for (let start = 0; start < encrypted.length; start += SIDECAR_CHUNK) {
     const previous = start === 0 ? iv : encrypted.subarray(start - 16, start);
@@ -215,7 +215,7 @@ const uploadOptions = (socket: WASocket) => ({ upload: socket.waUploadToServer, 
 export async function uploadStickerAudio(socket: WASocket, audio: Buffer): Promise<proto.Message.IAudioMessage> {
   const sound = await prepareWAMessageMedia({ audio, mimetype: 'audio/ogg; codecs=opus', seconds: 1 }, uploadOptions(socket));
   const audioMessage = sound.audioMessage;
-  if (!audioMessage?.mediaKey || !audioMessage.fileEncSha256) throw new Error('Falha ao preparar o áudio da figurinha.');
+  if (!audioMessage?.mediaKey || !audioMessage.fileEncSha256) throw new Error('فشل تحضير صوت الملصق.');
   audioMessage.streamingSidecar = await createStreamingSidecar(audio, audioMessage.mediaKey, audioMessage.fileEncSha256);
   return audioMessage;
 }
@@ -225,12 +225,12 @@ export async function uploadStickerAudio(socket: WASocket, audio: Buffer): Promi
  * Devolve o id da mensagem e o áudio enviado (para o bot lembrar o som dessa figurinha; veja SoundMemory).
  */
 export async function sendSoundSticker(socket: WASocket, jid: string, input: SoundStickerInput): Promise<{ id: string; audio: proto.Message.IAudioMessage }> {
-  if (!socket.user?.id) throw new Error('Socket ainda não autenticado.');
+  if (!socket.user?.id) throw new Error('الاتصال لم يُصادق بعد.');
   const [visual, audioMessage] = await Promise.all([
     prepareWAMessageMedia({ sticker: input.sticker, isAnimated: true, width: 512, height: 512 }, uploadOptions(socket)),
-    (input.uploadedAudio ?? Promise.reject(new Error('sem upload prévio'))).catch(() => uploadStickerAudio(socket, input.audio)),
+    (input.uploadedAudio ?? Promise.reject(new Error('لا رفع سابق'))).catch(() => uploadStickerAudio(socket, input.audio)),
   ]);
-  if (!visual.stickerMessage) throw new Error('Falha ao preparar as mídias da figurinha.');
+  if (!visual.stickerMessage) throw new Error('فشل تحضير وسائط الملصق.');
   audioMessage.seconds = Math.max(1, Math.ceil(input.durationMs / 1000));
 
   const message = generateWAMessageFromContent(jid, visual, { userJid: socket.user.id, quoted: input.quoted });

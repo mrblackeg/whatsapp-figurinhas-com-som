@@ -123,7 +123,7 @@ export const log = {
 export function header(version: string, note?: string): void {
   if (TTY) process.stdout.write('\x1b[2J\x1b[3J\x1b[H');
   transient = 0;
-  const title = `${paint.bold('FIGURINHAS COM SOM')}  ${paint.gray(`v${version.replace(/^v/, '')}`)}`;
+  const title = `${paint.bold('ملصقات بالصوت')}  ${paint.gray(`v${version.replace(/^v/, '')}`)}`;
   print(['', `  ${title}`, `  ${paint.gray('─'.repeat(Math.min(46, columns() - 4)))}`]);
   if (note) print([`  ${note}`]);
 }
@@ -155,7 +155,7 @@ export function quietSignalLogs(debug: boolean): void {
     const original = console[level].bind(console);
     console[level] = (...args: unknown[]) => {
       if (typeof args[0] === 'string' && SIGNAL_NOISE.test(args[0])) {
-        if (debug) log.debug(`criptografia: ${args[0].replace(/:$/, '').toLowerCase()}`);
+        if (debug) log.debug(`التشفير: ${args[0].replace(/:$/, '').toLowerCase()}`);
         return;
       }
       original(...args);

@@ -29,12 +29,12 @@ const name = basename(file, extname(file));
 await mkdir('saida', { recursive: true });
 await writeFile(join('saida', `${name}.webp`), result.sticker);
 const start = result.startSeconds ?? 0;
-console.log(`Figurinha: saida/${name}.webp — ${(result.sticker.length / 1024).toFixed(0)} KB, ` +
-  `trecho ${formatTime(start)}–${formatTime(start + (result.clipSeconds ?? 0))} (${(result.durationMs / 1000).toFixed(2)} s), ${result.fps} quadros/s`);
+console.log(`ملصق: saida/${name}.webp — ${(result.sticker.length / 1024).toFixed(0)} كيلوبايت، ` +
+  `مقطع ${formatTime(start)}–${formatTime(start + (result.clipSeconds ?? 0))} (${(result.durationMs / 1000).toFixed(2)} ث)، ${result.fps} إطارًا/ث`);
 const choppy = choppyNotice(result);
-if (choppy) console.log(`Aviso:     ${choppy.replace(/\*/g, '')}`);
+if (choppy) console.log(`تنبيه:     ${choppy.replace(/\*/g, '')}`);
 if (result.audio) {
   await writeFile(join('saida', `${name}.ogg`), result.audio);
-  console.log(`Áudio:     saida/${name}.ogg — ${(result.audio.length / 1024).toFixed(0)} KB${result.audioSilent ? ' (mudo)' : ''}`);
-} else console.log(result.hasAudio ? `Áudio falhou: ${result.audioError?.message}` : 'O vídeo não tem áudio.');
-console.log(`Pronto em ${((performance.now() - started) / 1000).toFixed(1)} s.`);
+  console.log(`الصوت:     saida/${name}.ogg — ${(result.audio.length / 1024).toFixed(0)} كيلوبايت${result.audioSilent ? ' (صامت)' : ''}`);
+} else console.log(result.hasAudio ? `فشل الصوت: ${result.audioError?.message}` : 'الفيديو بلا صوت.');
+console.log(`تم في ${((performance.now() - started) / 1000).toFixed(1)} ث.`);

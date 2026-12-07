@@ -26,7 +26,7 @@ export function runFull(file: string, args: string[], timeoutMs = 60_000): Promi
       (error, stdout, stderr) => {
         if (!error) { resolve({ stdout, stderr }); return; }
         const code = (error as NodeJS.ErrnoException).code;
-        if (code === 'ENOENT') reject(new ToolError(`"${file}" não foi encontrado. Instale o FFmpeg e coloque-o no PATH.`));
+        if (code === 'ENOENT') reject(new ToolError(`"${file}" غير موجود. ثبّت FFmpeg وأضفه إلى PATH.`));
         else if ((error as { killed?: boolean }).killed) reject(new ToolError(`${file} passou do tempo limite (${timeoutMs / 1000} s).`));
         else reject(new ToolError(`${file} falhou: ${String(stderr || error.message).trim().slice(-500)}`));
       });
@@ -66,7 +66,7 @@ export async function probe(path: string): Promise<MediaInfo> {
       'format=duration:stream=codec_type,width,height,avg_frame_rate', '-of', 'json', path], 20_000)).stdout;
   } catch (error) {
     if (error instanceof ToolError && /não foi encontrado/.test(error.message)) throw error;
-    throw new ConversionError('Não consegui ler esse arquivo. Ele pode estar corrompido ou num formato não suportado.', 'ARQUIVO-ILEGIVEL');
+    throw new ConversionError('لم أستطع قراءة هذا الملف. ربما تالف أو بصيغة غير مدعومة.', 'ARQUIVO-ILEGIVEL');
   }
   const data = JSON.parse(out) as {
     streams?: { codec_type?: string; width?: number; height?: number; avg_frame_rate?: string }[];
@@ -114,7 +114,7 @@ export async function checkTools(): Promise<string[]> {
   try {
     const { stdout } = await runFull(FFMPEG, ['-hide_banner', '-encoders'], 20_000);
     for (const encoder of ['libwebp_anim', 'libwebp', 'libopus', 'libx264'])
-      if (!new RegExp(`\\s${encoder}\\s`).test(stdout)) problems.push(`O FFmpeg instalado não tem o encoder "${encoder}".`);
+      if (!new RegExp(`\\s${encoder}\\s`).test(stdout)) problems.push(`FFmpeg المثبّت لا يحتوي المُرمِّز "${encoder}".`);
   } catch (error) { problems.push(error instanceof Error ? error.message : String(error)); }
   try { await runFull(FFPROBE, ['-version'], 20_000); }
   catch (error) { problems.push(error instanceof Error ? error.message : String(error)); }

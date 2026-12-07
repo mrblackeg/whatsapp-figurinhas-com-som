@@ -167,7 +167,7 @@ export class GroupSettings {
   /** Uma linha para o "status": "2 grupo(s) silenciado(s) · grupos novos: ativos · privado: sim". */
   summary(): string {
     const silenced = this.silencedCount;
-    return `${silenced ? `${silenced} grupo(s) silenciado(s)` : 'todos os grupos ativos'} · grupos novos: ${this.newGroups}s · privado: ${this.privateChats ? 'sim' : 'não'}${this.ownerInSilenced ? ' · dono atendido nos silenciados' : ''}`;
+    return `${silenced ? `${silenced} مجموعة مكتومة` : 'كل المجموعات نشطة'} · المجموعات الجديدة: ${this.newGroups === 'ativo' ? 'نشطة' : 'مكتومة'} · الخاص: ${this.privateChats ? 'مفعّل' : 'متوقف'}${this.ownerInSilenced ? ' · المالك يُستجاب له في المكتومة' : ''}`;
   }
 
   get isDefault(): boolean { return !this.silencedCount && this.newGroups === 'ativo' && this.privateChats && !this.ownerInSilenced; }

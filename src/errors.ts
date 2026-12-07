@@ -43,24 +43,24 @@ export function technicalText(error: unknown): string {
 export function classifyError(error: unknown): ClassifiedError {
   const codes = systemCodes(error);
   const text = technicalText(error);
-  if (error instanceof ConversionError) return { code: error.code, user: `Não consegui criar a figurinha: ${error.message}` };
+  if (error instanceof ConversionError) return { code: error.code, user: `لم أستطع إنشاء الملصق: ${error.message}` };
   if (error instanceof LinkError) return { code: error.code, user: error.message };
-  if (error instanceof DownloadError) return { code: 'WA-DOWNLOAD', user: 'Não consegui baixar o arquivo do WhatsApp (ele pode ter expirado). Reenvie e tente de novo.' };
-  if (error instanceof TimeoutError) return { code: 'DEMOROU', user: 'Demorou demais para processar. Tente um vídeo mais curto ou mais leve.' };
-  if (codes.includes('ENOSPC')) return { code: 'DISCO-CHEIO', user: 'O computador do bot está sem espaço livre. Avise quem cuida dele.' };
+  if (error instanceof DownloadError) return { code: 'WA-DOWNLOAD', user: 'لم أستطع تنزيل الملف من واتساب (ربما انتهت صلاحيته). أرسله مرة أخرى.' };
+  if (error instanceof TimeoutError) return { code: 'DEMOROU', user: 'استغرقت المعالجة وقتًا طويلًا. جرّب فيديو أقصر أو أخف.' };
+  if (codes.includes('ENOSPC')) return { code: 'DISCO-CHEIO', user: 'لا توجد مساحة حرة على جهاز البوت. أبلغ مَن يديره.' };
   if (codes.includes('ENOMEM') || /out of memory|allocation failed/i.test(text))
-    return { code: 'MEMORIA', user: 'O computador do bot ficou sem memória. Tente um vídeo menor.' };
+    return { code: 'MEMORIA', user: 'نفدت ذاكرة جهاز البوت. جرّب فيديو أصغر.' };
   if (error instanceof ToolError) {
-    if (/não foi encontrado/.test(error.message)) return { code: 'FFMPEG-FALTA', user: 'O bot está sem o FFmpeg instalado. Avise quem cuida dele.' };
-    if (/tempo limite/.test(error.message)) return { code: 'FFMPEG-TEMPO', user: 'A conversão demorou demais. Tente um vídeo mais curto ou mais leve.' };
-    return { code: 'FFMPEG', user: 'O conversor falhou com esse arquivo. Tente outro vídeo.' };
+    if (/não foi encontrado/.test(error.message)) return { code: 'FFMPEG-FALTA', user: 'البوت بلا FFmpeg مثبّت. أبلغ مَن يديره.' };
+    if (/tempo limite/.test(error.message)) return { code: 'FFMPEG-TEMPO', user: 'استغرق التحويل وقتًا طويلًا. جرّب فيديو أقصر أو أخف.' };
+    return { code: 'FFMPEG', user: 'فشل المحوّل مع هذا الملف. جرّب فيديو آخر.' };
   }
   const network = codes.some(code => NETWORK_CODES.has(code)) || NETWORK_TEXT.test(text);
   if (error instanceof SendError)
     return network
-      ? { code: 'ENVIO-REDE', user: 'Fiz a figurinha, mas a internet falhou na hora de enviar. Tente de novo.' }
-      : { code: 'ENVIO', user: 'Fiz a figurinha, mas o WhatsApp não aceitou o envio. Tente de novo.' };
-  if (network) return { code: 'REDE', user: 'A conexão com a internet falhou no meio. Tente de novo em instantes.' };
+      ? { code: 'ENVIO-REDE', user: 'صنعت الملصق، لكن الإنترنت انقطع وقت الإرسال. حاول مرة أخرى.' }
+      : { code: 'ENVIO', user: 'صنعت الملصق، لكن واتساب لم يقبل الإرسال. حاول مرة أخرى.' };
+  if (network) return { code: 'REDE', user: 'انقطع الاتصال بالإنترنت في المنتصف. حاول بعد قليل.' };
   return { code: 'INTERNO', user: 'Algo deu errado do meu lado.' };
 }
 
@@ -144,9 +144,9 @@ const shortTime = (iso: string) => {
 /** Lista curta para o `!erros`. */
 export function formatErrorList(entries: ErrorRecord[]): string {
   if (!entries.length) return 'Nenhum erro registrado. 🎉';
-  return ['*Últimos erros* (mais novo primeiro):', ...entries.map(e =>
+  return ['*آخر الأخطاء* (الأحدث أولًا):', ...entries.map(e =>
     `${shortTime(e.at)} · *${e.code}* · ref ${e.ref} · ${e.where} — ${e.message.slice(0, 90)}`),
-  '', 'Detalhes de um erro: *!erros <ref>*'].join('\n');
+  '', 'تفاصيل خطأ واحد: *!أخطاء <ref>*'].join('\n');
 }
 
 /** Detalhes de um erro para o `!erros <ref>`. */
