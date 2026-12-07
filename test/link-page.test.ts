@@ -1,0 +1,87 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizePairingNumber, markConnected, setPairing, startQrPage, stopQrPage, type Pairing } from '../src/qr-page.js';
+
+const PORT = 4157;
+const base = `http://127.0.0.1:${PORT}`;
+const asked: string[] = [];
+let modeQr = 0;
+
+const handlers = {
+  pair: async (number: string): Promise<Pairing> => {
+    asked.push(number);
+    return { code: '48219037', number, expiresAt: Date.now() + 180_000 };
+  },
+  useQr: async () => { modeQr += 1; },
+};
+
+startQrPage(PORT, { handlers });
+after(() => stopQrPage());
+
+const estado = async () => (await fetch(`${base}/estado`)).json() as Promise<Record<string, any>>;
+const post = async (path: string, body: unknown) => {
+  const response = await fetch(`${base}${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() as Record<string, any> };
+};
+
+test('link page: number parsing', () => {
+  assert.equal(normalizePairingNumber('201096866415'), '201096866415');
+  assert.equal(normalizePairingNumber('+20 109 686 6415'), '201096866415');
+  assert.equal(normalizePairingNumber(' 20-109-686-6415 '), '201096866415');
+  assert.equal(normalizePairingNumber('01096866415'), undefined, 'leading zero is not E.164');
+  assert.equal(normalizePairingNumber('12345'), undefined, 'too short');
+  assert.equal(normalizePairingNumber('abc'), undefined);
+});
+
+test('link page: serves the Arabic page and the estado shape', async () => {
+    const html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /dir="rtl"/);
+    assert.match(html, /ربط واتساب بالبوت/);
+    const state = await estado();
+    assert.equal(state.connected, false);
+    assert.equal(state.mode, 'qr');
+    assert.equal(state.pairing, null);
+});
+
+test('link page: rejects a bad number, issues a code, resends and goes back to the QR', async () => {
+  asked.length = 0;
+    const bad = await post('/parear', { number: '01096866415' });
+    assert.equal(bad.status, 400);
+    assert.ok(String(bad.body.erro).length > 0);
+    assert.equal(asked.length, 0, 'the handler is not called for an invalid number');
+
+    const good = await post('/parear', { number: '+20 109 686 6415' });
+    assert.equal(good.status, 200);
+    assert.equal(good.body.code, '48219037');
+    assert.deepEqual(asked, ['201096866415']);
+    assert.equal((await estado()).mode, 'phone');
+
+    const again = await post('/parear/reenviar', {});
+    assert.equal(again.status, 200);
+    assert.deepEqual(asked, ['201096866415', '201096866415'], 'resend reuses the same number');
+
+    const back = await post('/modo', { mode: 'qr' });
+    assert.equal(back.status, 200);
+    assert.equal(modeQr, 1);
+    const state = await estado();
+    assert.equal(state.mode, 'qr');
+    assert.equal(state.pairing, null);
+});
+
+test('link page: a pairing code in the state survives a reload', async () => {
+    setPairing({ code: '12345678', number: '201096866415', expiresAt: Date.now() + 60_000 });
+    const state = await estado();
+    assert.equal(state.mode, 'phone');
+    assert.equal(state.pairing.code, '12345678');
+    assert.ok(state.pairing.expiresAt > Date.now());
+});
+
+test('link page: connected state', async () => {
+    markConnected();
+    const state = await estado();
+    assert.equal(state.connected, true);
+    const refused = await post('/parear', { number: '201096866415' });
+    assert.equal(refused.status, 409, 'no new pairing once connected');
+});

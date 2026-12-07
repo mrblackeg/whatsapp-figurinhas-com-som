@@ -1,75 +1,400 @@
 /**
- * Página local (só 127.0.0.1) que mostra o QR de vinculação como imagem e se atualiza sozinha.
- * Mais fácil de escanear do que o QR desenhado com caracteres no terminal.
+ * Local page (127.0.0.1 only) that links the bot to WhatsApp: QR code or the 8-digit pairing code.
+ * It is the only surface the user needs: pick a method, enter the number, get the code with its expiry,
+ * and the page follows the connection by itself.
  */
 import { createServer, type Server } from 'node:http';
 import { spawn } from 'node:child_process';
 import QRCode from 'qrcode';
 import { log } from './terminal.js';
 
-type State = { qr?: string; connected: boolean };
-const state: State = { connected: false };
+export type LinkMode = 'qr' | 'phone';
+export type Pairing = { code: string; number: string; expiresAt: number };
+
+type State = {
+  qr?: string;
+  connected: boolean;
+  mode: LinkMode;
+  pairing?: Pairing;
+  erro?: string;
+};
+
+const state: State = { connected: false, mode: 'qr' };
 let server: Server | undefined;
+
+export type LinkHandlers = {
+  /** Asks WhatsApp for a pairing code for this number (digits only, E.164). */
+  pair: (number: string) => Promise<Pairing>;
+  /** Drops the pairing attempt and goes back to the QR code. */
+  useQr: () => Promise<void>;
+};
+
+let handlers: LinkHandlers | undefined;
+
+/** "20 109 686 6415", "+201096866415", "0020-1096..." -> "201096866415"; anything else -> undefined. */
+export function normalizePairingNumber(raw: string): string | undefined {
+  const cleaned = (raw ?? '').trim().replace(/[\s().\-+]/g, '');
+  if (!/^\d{8,15}$/.test(cleaned)) return undefined;
+  if (cleaned.startsWith('0')) return undefined;
+  return cleaned;
+}
 
 const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>ربط البوت</title>
 <style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f4f2;color:#1d1d1b;font:16px/1.5 system-ui,sans-serif}
-  main{text-align:center;padding:24px;max-width:420px}
-  #qr{background:#fff;padding:16px;border-radius:12px;display:inline-block;min-height:280px;min-width:280px}
-  #qr svg{width:280px;height:280px;display:block}
-  ol{text-align:right;padding-right:20px}
-  .ok{font-size:22px;font-weight:600;color:#1a7f37}
-</style></head><body><main>
-<h1>ربط البوت</h1>
-<div id="qr">في انتظار رمز QR…</div>
-<ol><li>افتح واتساب على هاتف البوت.</li><li>اذهب إلى <b>الإعدادات › الأجهزة المرتبطة › ربط جهاز</b>.</li><li>وجّه الكاميرا إلى رمز QR أعلاه.</li></ol>
-<p><small>يتغيّر رمز QR كل 20 ثانية تقريبًا، وهذه الصفحة تتحدّث تلقائيًا.</small></p>
-</main><script>
-async function tick(){
-  try{
-    const r=await fetch('/estado',{cache:'no-store'}); const s=await r.json();
-    const box=document.getElementById('qr');
-    if(s.connected){box.innerHTML='<p class="ok">✅ تم الاتصال!</p><p>يمكنك إغلاق هذه الصفحة.</p>';return;}
-    if(s.svg&&box.dataset.qr!==s.qr){box.innerHTML=s.svg;box.dataset.qr=s.qr;}
-  }catch{}
-  setTimeout(tick,1500);
+  *{box-sizing:border-box}
+  html,body{margin:0;overflow-x:hidden;max-width:100%}
+  body{background:#eceff3;color:#101828;font:16px/1.6 system-ui,"Noto Sans Arabic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 32px 56px;min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#1257d6;box-shadow:0 0 0 4px #eaf0fe}
+  .pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:7px 14px;border-radius:999px;
+        border:1px solid #dfe3ea;background:#fff;color:#667085}
+  .pill.on{color:#1257d6;border-color:#1257d6;background:#eaf0fe}
+  .pill.off{color:#c01048}
+  h1{font-size:30px;line-height:1.3;margin:0 0 10px;font-weight:600;letter-spacing:-.2px}
+  .lead{color:#667085;margin:0 0 26px;max-width:52ch}
+  .grid{display:grid;gap:24px;grid-template-columns:1fr;max-width:760px;margin:0 auto}
+  .card{background:#fff;border:1px solid #dfe3ea;border-radius:22px;padding:24px}
+  .steps{margin:0;padding:0;list-style:none;counter-reset:s}
+  .steps li{counter-increment:s;position:relative;padding-right:40px;margin-bottom:14px;color:#667085;font-size:15px}
+  .steps li:before{content:counter(s);position:absolute;right:0;top:1px;width:26px;height:26px;border-radius:50%;
+    background:#eaf0fe;color:#1257d6;font-size:13px;font-weight:700;display:grid;place-items:center}
+  .steps b{color:#101828;font-weight:600}
+  .tabs{display:inline-flex;gap:4px;padding:4px;background:#eceff3;border:1px solid #dfe3ea;border-radius:999px;margin-bottom:20px}
+  .tab{border:0;background:none;border-radius:999px;padding:8px 16px;color:#667085;font-size:15px;cursor:pointer;
+       font-family:inherit;flex:0 0 auto;white-space:nowrap}
+  .tab[aria-selected="true"]{background:#fff;color:#1257d6;font-weight:700;box-shadow:0 1px 2px rgba(16,24,40,.10)}
+  label.f{display:block;font-size:14px;color:#667085;margin-bottom:8px}
+  .field{display:flex;gap:10px}
+  input.num{flex:1;min-width:0;font:inherit;font-size:17px;letter-spacing:.5px;padding:14px 16px;border-radius:12px;
+    border:1px solid #dfe3ea;background:transparent;color:#101828;direction:ltr;text-align:left}
+  input.num:focus{outline:2px solid #1257d6;outline-offset:1px;border-color:transparent}
+  .hint{font-size:13px;color:#667085;margin:10px 0 0}
+  .err{font-size:14px;color:#c01048;margin:10px 0 0;display:flex;gap:8px;align-items:flex-start}
+  .err[hidden]{display:none}
+  .btn{font:inherit;font-weight:700;font-size:16px;border:0;border-radius:12px;padding:14px 22px;cursor:pointer;
+    background:#1257d6;color:#fff;white-space:nowrap;font-family:inherit}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn.ghost{background:transparent;color:#101828;border:1px solid #dfe3ea;font-weight:600}
+  .qrbox{background:#fff;border:1px solid #dfe3ea;border-radius:14px;padding:14px;display:grid;place-items:center;margin-bottom:18px}
+  .qrbox svg{display:block;width:220px;height:220px}
+  .code{margin:4px 0 18px}
+  .digits{display:flex;gap:8px;justify-content:center;flex-wrap:nowrap;direction:ltr}
+  .digits span{width:44px;height:58px;flex:0 0 auto;border:1px solid #dfe3ea;border-radius:10px;display:grid;place-items:center;
+    font-size:28px;background:#eceff3;font-variant-numeric:tabular-nums}
+  .meta{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:#667085;
+    border-top:1px solid #dfe3ea;padding-top:14px;margin-top:4px}
+  .actions{display:flex;gap:10px;flex-wrap:nowrap;margin-top:16px}
+  .actions .btn{flex:1;padding:13px 14px;font-size:15px}
+  .field .btn{flex:0 0 auto}
+  .ok{display:flex;gap:14px;align-items:flex-start}
+  .ok .badge{width:40px;height:40px;border-radius:50%;background:#eaf0fe;color:#1257d6;display:grid;place-items:center;font-size:20px}
+  .foot{margin-top:26px;font-size:13px;color:#667085}
+  [hidden]{display:none !important}
+  @media (max-width:820px){
+    .wrap{padding:24px 18px 40px;justify-content:flex-start}
+    h1{font-size:26px}
+    .digits{gap:5px}
+    .digits span{width:30px;height:42px;font-size:18px;border-radius:8px}
+    .tabs{width:100%;justify-content:center}
+    .field{flex-direction:column}
+    .btn{width:100%}
+    .actions{flex-direction:column}
+    .intro{display:none}
+    .top{margin-bottom:20px}
+  }
+</style></head><body><div class="wrap">
+<div class="top"><div class="brand"><span class="dot"></span>بوت الملصقات الصوتية</div>
+  <span class="pill" id="pill">● …</span></div>
+<div class="grid">
+  <div>
+    <h1>ربط واتساب بالبوت</h1>
+    <p class="lead">طريقتان للربط: امسح رمز QR، أو اكتب رقم الهاتف واستخدم رمزًا من 8 أرقام.</p>
+    <ol class="steps intro" style="margin-bottom:0"><li>اختر الطريقة.</li><li>أكمل الخطوات في واتساب.</li><li>تبقى الجلسة محفوظة بعد الربط.</li></ol>
+  </div>
+  <div class="card" id="card">
+    <div class="tabs" role="tablist">
+      <button class="tab" id="tab-qr" role="tab" aria-selected="false">رمز QR</button>
+      <button class="tab" id="tab-phone" role="tab" aria-selected="false">رقم الهاتف</button>
+    </div>
+
+    <div id="view-qr" hidden>
+      <div class="qrbox" id="qrbox"><span style="color:#667085;font-size:14px">في انتظار رمز QR…</span></div>
+      <ol class="steps"><li><b>افتح واتساب</b> على هاتف البوت.</li>
+        <li>اذهب إلى <b>الإعدادات › الأجهزة المرتبطة › ربط جهاز</b>.</li>
+        <li>وجّه الكاميرا إلى الرمز.</li></ol>
+      <p class="hint">يتغيّر الرمز كل 20 ثانية تقريبًا، وهذه الصفحة تتحدّث تلقائيًا.</p>
+    </div>
+
+    <div id="view-phone" hidden>
+      <div id="form-phone">
+        <label class="f" for="num">رقم واتساب البوت</label>
+        <div class="field"><input class="num" id="num" inputmode="numeric" placeholder="201096866415">
+          <button class="btn" id="send">أرسل الرمز</button></div>
+        <p class="hint">بصيغة دولية: رمز البلد ثم الرقم، بدون + وبدون صفر في البداية.</p>
+        <p class="err" id="erro" hidden><span>⚠</span><span id="erro-text"></span></p>
+      </div>
+      <div id="view-code" hidden>
+        <p class="hint" style="margin:0 0 10px">أدخل هذا الرمز في واتساب: <b style="color:#101828">الأجهزة المرتبطة › الربط برقم الهاتف</b></p>
+        <div class="code"><div class="digits" id="digits"></div></div>
+        <div class="meta"><span id="countdown">ينتهي بعد —</span><span id="shown-number"></span></div>
+        <div class="actions"><button class="btn" id="copy">نسخ الرمز</button>
+          <button class="btn ghost" id="resend">إرسال رمز جديد</button>
+          <button class="btn ghost" id="use-qr">استخدام رمز QR</button></div>
+      </div>
+    </div>
+
+    <div id="view-connected" hidden>
+      <div class="ok"><div class="badge">✓</div><div>
+        <h2 style="margin:0 0 6px;font-size:20px">تم الربط</h2>
+        <p style="margin:0;color:#667085">البوت يعمل الآن. يمكنك إغلاق هذه الصفحة.</p></div></div>
+      <div class="meta"><span>الحالة</span><span id="conn-number">متصل بواتساب</span></div>
+    </div>
+  </div>
+</div>
+<p class="foot">الصفحة تعمل على هذا الجهاز فقط، ولا تُفتح من الشبكة.</p>
+</div>
+<script>
+var state = { mode: 'qr', pairing: null, connected: false };
+var wantPhone = false; // ?metodo=telefone: a página abre direto no formulário do número
+var timer = null;
+function el(id){ return document.getElementById(id); }
+function show(which){
+  ['view-qr','view-phone','view-connected'].forEach(function(id){ el(id).hidden = id !== which; });
+  el('view-code').hidden = !(which === 'view-phone' && state.pairing);
+  el('form-phone').hidden = !!(which === 'view-phone' && state.pairing);
+  el('tab-qr').setAttribute('aria-selected', which === 'view-qr' ? 'true' : 'false');
+  el('tab-phone').setAttribute('aria-selected', which === 'view-phone' ? 'true' : 'false');
 }
-tick();
+function paint(status){
+  var pill = el('pill');
+  pill.className = 'pill ' + (status.connected ? 'on' : 'off');
+  pill.textContent = (status.connected ? '● متصل' : '● غير متصل');
+  el('conn-number').textContent = status.connected ? 'متصل بواتساب' : 'غير متصل';
+}
+function setError(message){
+  var box = el('erro');
+  if (!message) { box.hidden = true; return; }
+  el('erro-text').textContent = message;
+  box.hidden = false;
+}
+function drawCode(pairing){
+  var digits = el('digits');
+  digits.textContent = '';
+  String(pairing.code).replace(/[^0-9]/g, '').split('').forEach(function(c){
+    var s = document.createElement('span'); s.textContent = c; digits.appendChild(s);
+  });
+  el('shown-number').textContent = '+' + pairing.number;
+}
+function tick(){
+  if (!state.pairing) return;
+  var left = Math.max(0, Math.round((state.pairing.expiresAt - Date.now()) / 1000));
+  var m = Math.floor(left / 60), s = left % 60;
+  el('countdown').textContent = left > 0
+    ? 'ينتهي بعد ' + m + ':' + (s < 10 ? '0' + s : s)
+    : 'انتهت المدة، أرسل رمزًا جديدًا';
+  el('copy').disabled = left === 0;
+}
+function apply(status){
+  var wasPairing = state.pairing;
+  state = status;
+  paint(status);
+  if (status.erro && !status.pairing && !status.connected) setError(status.erro);
+  if (status.connected) { show('view-connected'); return; }
+  if (status.pairing) {
+    if (!wasPairing || wasPairing.code !== status.pairing.code) drawCode(status.pairing);
+    show('view-phone');
+    tick();
+    return;
+  }
+  if (status.mode === 'phone' || wantPhone) { show('view-phone'); return; }
+  show('view-qr');
+  if (status.svg) {
+    var box = el('qrbox');
+    if (box.dataset.qr !== status.qr) { box.innerHTML = status.svg; box.dataset.qr = status.qr; }
+  }
+}
+function poll(){
+  fetch('/estado', { cache: 'no-store' })
+    .then(function(r){ return r.json(); })
+    .then(apply)
+    .catch(function(){ var pill = el('pill'); pill.className = 'pill off'; pill.textContent = '● البوت مغلق'; })
+    .then(function(){ setTimeout(poll, 1500); });
+}
+function post(url, body){
+  return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body || {}) }).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(data){ return { ok: r.ok, data: data }; });
+  });
+}
+el('tab-qr').onclick = function(){ wantPhone = false; state.pairing = null; show('view-qr'); };
+el('tab-phone').onclick = function(){ wantPhone = true; show('view-phone'); };
+el('send').onclick = function(){
+  var number = el('num').value.trim();
+  setError('');
+  el('send').disabled = true;
+  post('/parear', { number: number }).then(function(res){
+    el('send').disabled = false;
+    if (!res.ok) { setError(res.data.erro || 'تعذّر إرسال الرمز. حاول مرة أخرى.'); return; }
+    state.pairing = res.data; state.mode = 'phone';
+    drawCode(res.data); show('view-phone'); tick();
+  }).catch(function(){ el('send').disabled = false; setError('تعذّر الوصول إلى البوت.'); });
+};
+el('resend').onclick = function(){
+  el('resend').disabled = true;
+  post('/parear/reenviar', {}).then(function(res){
+    el('resend').disabled = false;
+    if (!res.ok) { setError(res.data.erro || 'تعذّر إرسال رمز جديد.'); return; }
+    state.pairing = res.data; drawCode(res.data); tick();
+  });
+};
+el('use-qr').onclick = function(){
+  el('use-qr').disabled = true;
+  post('/modo', { mode: 'qr' }).then(function(){
+    el('use-qr').disabled = false;
+    wantPhone = false; state.pairing = null; state.mode = 'qr'; show('view-qr');
+  });
+};
+el('copy').onclick = function(){
+  if (!state.pairing) return;
+  var text = String(state.pairing.code);
+  if (navigator.clipboard) navigator.clipboard.writeText(text);
+  el('copy').textContent = 'تم النسخ';
+  setTimeout(function(){ el('copy').textContent = 'نسخ الرمز'; }, 1500);
+};
+var params = new URLSearchParams(location.search);
+if (params.get('numero')) el('num').value = params.get('numero');
+if (params.get('metodo') === 'telefone') { wantPhone = true; show('view-phone'); }
+poll();
 </script></body></html>`;
 
-let opened = false;
-/** Abre a página no navegador padrão (uma vez só). Usado pelo instalador de 1 clique. */
 function openInBrowser(url: string): void {
-  if (opened) return;
-  opened = true;
   const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  try { spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref(); } catch { /* sem navegador: o QR continua no terminal */ }
+  try { spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref(); } catch { /* no browser: the terminal QR still works */ }
 }
 
-export function startQrPage(port: number, options: { open?: boolean } = {}): void {
+async function estado(): Promise<Record<string, unknown>> {
+  const svg = state.qr ? await QRCode.toString(state.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'L' }) : undefined;
+  return {
+    connected: state.connected,
+    mode: state.mode,
+    qr: state.qr,
+    svg,
+    pairing: state.pairing ?? null,
+    erro: state.erro ?? null,
+  };
+}
+
+function readJson(req: import('node:http').IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise(resolve => {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try { resolve(body ? JSON.parse(body) as Record<string, unknown> : {}); } catch { resolve({}); }
+    });
+    req.on('error', () => resolve({}));
+  });
+}
+
+export function startQrPage(port: number, options: { open?: boolean; handlers?: LinkHandlers } = {}): void {
+  if (options.handlers) handlers = options.handlers;
   if (options.open && !server) setTimeout(() => openInBrowser(`http://localhost:${port}`), 800);
   if (server) return;
   server = createServer(async (req, res) => {
-    if (req.url === '/estado') {
-      const svg = state.qr ? await QRCode.toString(state.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'L' }) : undefined;
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      res.end(JSON.stringify({ connected: state.connected, qr: state.qr, svg }));
-      return;
+    const send = (code: number, type: string, body: string) => {
+      res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
+      res.end(body);
+    };
+    const path = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    try {
+      if (req.method === 'GET' && path === '/estado') {
+        send(200, 'application/json', JSON.stringify(await estado()));
+        return;
+      }
+      if (req.method === 'POST' && (path === '/parear' || path === '/parear/reenviar')) {
+        const body = await readJson(req);
+        if (state.connected) { send(409, 'application/json', JSON.stringify({ erro: 'البوت متصل بواتساب بالفعل.' })); return; }
+        if (!handlers) { send(503, 'application/json', JSON.stringify({ erro: 'البوت لم يجهّز الربط بعد.' })); return; }
+        const asked = path === '/parear/reenviar'
+          ? (state.pairing?.number ?? normalizePairingNumber(String(body.number ?? '')))
+          : normalizePairingNumber(String(body.number ?? ''));
+        if (!asked) {
+          state.mode = 'phone';
+          state.erro = 'الرقم غير صحيح. اكتبه بصيغة دولية بدون + وبدون صفر في البداية، مثل 201096866415.';
+          send(400, 'application/json', JSON.stringify({ erro: state.erro }));
+          return;
+        }
+        state.erro = undefined;
+        try {
+          const pairing = await handlers.pair(asked);
+          setPairing(pairing);
+          send(200, 'application/json', JSON.stringify(pairing));
+        } catch (error) {
+          const text = error instanceof Error ? error.message : String(error);
+          log.warn('pairing request failed', text);
+          state.mode = 'phone';
+          state.erro = 'لم يقبل واتساب هذا الرقم. تأكد أنه رقم واتساب فعّال ثم حاول مرة أخرى.';
+          send(502, 'application/json', JSON.stringify({ erro: state.erro }));
+        }
+        return;
+      }
+      if (req.method === 'POST' && path === '/modo') {
+        const body = await readJson(req);
+        if (body.mode === 'qr') {
+          state.pairing = undefined;
+          state.mode = 'qr';
+          state.erro = undefined;
+          await handlers?.useQr();
+          send(200, 'application/json', JSON.stringify({ ok: true, mode: 'qr' }));
+          return;
+        }
+        send(400, 'application/json', JSON.stringify({ erro: 'mode must be "qr"' }));
+        return;
+      }
+      if (req.method === 'GET' && (path === '/' || path === '/index.html')) { send(200, 'text/html; charset=utf-8', PAGE); return; }
+      send(404, 'application/json', JSON.stringify({ erro: 'not found' }));
+    } catch (error) {
+      log.warn('link page error', error instanceof Error ? error.message : String(error));
+      send(500, 'application/json', JSON.stringify({ erro: 'internal error' }));
     }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(PAGE);
   });
   server.listen(port, '127.0.0.1');
   server.on('error', error => log.warn(`صفحة رمز QR (المنفذ ${port}) لم تُفتح`, `${error.message} · استخدم رمز QR في النافذة أو غيّر QR_PORT في .env`));
 }
 
-export function setQr(qr: string): void { state.qr = qr; state.connected = false; }
+/** A fresh QR arrived: back to QR mode, no pairing code on screen. */
+export function setQr(qr: string): void {
+  state.qr = qr;
+  state.connected = false;
+  state.mode = 'qr';
+  state.pairing = undefined;
+}
 
-/** Marca como conectado e desliga a página pouco depois (a página mostra "Conectado"). */
+/** The pairing code was issued for this number; the page shows it with its expiry. */
+export function setPairing(pairing: Pairing): void {
+  state.pairing = pairing;
+  state.mode = 'phone';
+  state.connected = false;
+  state.erro = undefined;
+}
+
+export function clearPairing(): void { state.pairing = undefined; }
+
+export function setLinkMode(mode: LinkMode): void { state.mode = mode; }
+
+/** Marks the bot as connected and closes the page shortly after (it shows "connected" first). */
 export function markConnected(): void {
   state.connected = true;
   state.qr = undefined;
-  if (server) { const s = server; server = undefined; setTimeout(() => s.close(), 10_000).unref(); }
+  state.pairing = undefined;
+}
+
+/** Test helper: stops the local page server. */
+export function stopQrPage(): void {
+  const current = server;
+  server = undefined;
+  if (current) current.close();
 }
