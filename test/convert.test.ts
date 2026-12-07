@@ -137,7 +137,7 @@ test('trecho: começa no ponto pedido e respeita a duração', async () => {
   assert.ok(Math.abs(fim.durationMs - 5000) < 250, `duração ${fim.durationMs} (só sobram 5 s)`);
   assert.equal(fim.trimmed, false);
 
-  await assert.rejects(createAnimatedSticker(video, { startSeconds: 25 }), /tem só 0:20/);
+  await assert.rejects(createAnimatedSticker(video, { startSeconds: 25 }), /0:20/);
 });
 
 test('com som, o trecho pedido vai até 30 s e 1 MB; sem pedir, saem 10 s', async () => {

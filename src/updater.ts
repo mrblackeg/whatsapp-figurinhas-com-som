@@ -88,21 +88,21 @@ export async function checkForUpdate(root = ROOT): Promise<UpdateCheck> {
 async function checkGit(root: string): Promise<UpdateCheck> {
   const git = (...args: string[]) => run('git', args, root);
   try { await git('--version'); }
-  catch { return { status: 'skipped', reason: 'o bot foi baixado com o git, mas o git não está instalado neste computador' }; }
+  catch { return { status: 'skipped', reason: 'تم تنزيل البوت بـ git، لكن git غير مثبّت على هذا الجهاز' }; }
   const upstream = await git('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}').catch(() => '');
-  if (!upstream) return { status: 'skipped', reason: 'o ramo do git em uso não acompanha nenhum ramo do GitHub' };
+  if (!upstream) return { status: 'skipped', reason: 'فرع git الحالي لا يتبع أي فرع على GitHub' };
   await git('fetch', '--quiet', '--tags');
   const head = await git('rev-parse', 'HEAD');
   // Versão mais nova publicada no ramo acompanhado. Commits depois dela ainda não são uma versão.
   const tag = await git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', '@{u}').catch(() => '');
-  if (!VERSION_TAG.test(tag)) return { status: 'skipped', reason: 'o projeto ainda não publicou nenhuma versão (tag "v1.2.3")' };
+  if (!VERSION_TAG.test(tag)) return { status: 'skipped', reason: 'المشروع لم ينشر أي إصدار بعد (وسم "v1.2.3")' };
   const remote = await git('rev-parse', `${tag}^{commit}`);
   const behind = Number(await git('rev-list', '--count', `HEAD..${remote}`));
   if (!behind) return { status: 'current', version: await git(...DESCRIBE) };
   if (await git('status', '--porcelain', '--untracked-files=no'))
-    return { status: 'skipped', reason: 'há arquivos do bot modificados neste computador (o git não sobrescreve mudanças suas)' };
+    return { status: 'skipped', reason: 'هناك ملفات معدّلة للبوت على هذا الجهاز (git لا يستبدل تعديلاتك)' };
   const ahead = Number(await git('rev-list', '--count', '@{u}..HEAD'));
-  if (ahead) return { status: 'skipped', reason: 'este computador tem commits que não estão no GitHub (atualize com "git pull")' };
+  if (ahead) return { status: 'skipped', reason: 'هذا الجهاز فيه إيداعات غير موجودة على GitHub (حدّث بـ "git pull")' };
   return {
     status: 'available',
     plan: {
@@ -150,18 +150,18 @@ export function releasePackageUrl(repo: string, release: Release): string | unde
 async function checkZip(root: string): Promise<UpdateCheck> {
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as { repository?: { url?: string } | string };
   const repo = githubRepo(typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url);
-  if (!repo) return { status: 'skipped', reason: 'não achei o endereço do projeto no GitHub (package.json › repository)' };
+  if (!repo) return { status: 'skipped', reason: 'لم أجد عنوان المشروع على GitHub (package.json › repository)' };
   // "latest" é a release publicada mais nova: rascunhos e pré-lançamentos ficam de fora.
   const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
     headers: { 'User-Agent': 'whatsapp-figurinhas-com-som-updater', Accept: 'application/vnd.github+json' },
     signal: AbortSignal.timeout(120_000),
   });
-  if (response.status === 404) return { status: 'skipped', reason: 'o projeto ainda não publicou nenhuma versão no GitHub' };
-  if (!response.ok) throw new UpdateError(`GitHub respondeu ${response.status} para as versões publicadas`);
+  if (response.status === 404) return { status: 'skipped', reason: 'المشروع لم ينشر أي إصدار على GitHub بعد' };
+  if (!response.ok) throw new UpdateError(`أجاب GitHub بالرمز ${response.status} لطلبات الإصدارات`);
   const release = await response.json() as Release;
   const latest = release.tag_name ?? '';
   const url = releasePackageUrl(repo, release);
-  if (!url) throw new UpdateError('O GitHub devolveu uma versão em formato inesperado.');
+  if (!url) throw new UpdateError('أعاد GitHub إصدارًا بصيغة غير متوقعة.');
   const current = (await readFile(join(root, VERSION_FILE), 'utf8').catch(() => '')).trim();
   if (current === latest) return { status: 'current', version: latest };
   return {
@@ -173,7 +173,7 @@ async function checkZip(root: string): Promise<UpdateCheck> {
         try {
           const download = await fetchChecked(url, 'application/octet-stream');
           const data = Buffer.from(await download.arrayBuffer());
-          if (data.length > MAX_DOWNLOAD_BYTES) throw new UpdateError('O pacote da versão nova veio grande demais.');
+          if (data.length > MAX_DOWNLOAD_BYTES) throw new UpdateError('حزمة الإصدار الجديد كبيرة جدًا.');
           const archive = join(dir, 'versao.tar.gz');
           await writeFile(archive, data);
           return await installTarball(root, archive, latest);
@@ -200,7 +200,7 @@ export async function installTarball(root: string, archive: string, version: str
     await run(TAR, ['-xzf', relative(out, archive)], out);
     const entries = await readdir(out, { withFileTypes: true });
     const top = entries.length === 1 && entries[0]!.isDirectory() ? join(out, entries[0]!.name) : undefined;
-    if (!top || !existsSync(join(top, 'package.json'))) throw new UpdateError('O pacote baixado não parece ser o projeto do bot.');
+    if (!top || !existsSync(join(top, 'package.json'))) throw new UpdateError('الحزمة المنزّلة لا تبدو مشروع البوت.');
     const before = await fileHash(join(root, 'package-lock.json'));
     await cp(top, root, {
       recursive: true, force: true,

@@ -60,8 +60,8 @@ test('falha no Instagram aponta para o yt-dlp, não para o post', () => {
   const semYtDlp = linkFailMessage('instagram', false);
   assert.match(semYtDlp, /instalando o yt-dlp/);
   assert.doesNotMatch(semYtDlp, /conta privada/);
-  assert.match(linkFailMessage('instagram', true), /atualizando o yt-dlp/);
-  assert.match(linkFailMessage('tiktok', false), /Confira se o link está certo/);
+  assert.match(linkFailMessage('instagram', true), /بتحديث yt-dlp/);
+  assert.match(linkFailMessage('tiktok', false), /تأكد أن الرابط صحيح/);
 });
 
 test('acha links de post do X (x.com e twitter.com)', () => {

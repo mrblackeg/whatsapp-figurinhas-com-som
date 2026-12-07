@@ -114,7 +114,7 @@ const SOURCES: Record<Platform, Source[]> = {
         const { default: tt } = await import('@tobyg74/tiktok-api-dl');
         const r = await tt.Downloader(link, { version: 'v1' });
         if (r.status !== 'success' || !r.result) throw new Error(r.message ?? 'sem resultado');
-        if (r.result.type === 'image') throw new LinkError('Esse TikTok é um post de fotos, não um vídeo.', 'LINK-FOTOS');
+        if (r.result.type === 'image') throw new LinkError('منشور TikTok هذا صور، وليس فيديو.', 'LINK-FOTOS');
         return nonEmpty(r.result.video?.playAddr ?? []).map(url => ({ url, title: r.result!.desc, headers: { Referer: 'https://www.tiktok.com/' } }));
       },
     },
@@ -135,7 +135,7 @@ const SOURCES: Record<Platform, Source[]> = {
         const { instagramGetUrl } = await import('instagram-url-direct');
         const r = await instagramGetUrl(link, { retries: 1, delay: 500 });
         const videos = r.media_details.filter(m => m.type === 'video').map(m => m.url);
-        if (!videos.length && r.media_details.length) throw new LinkError('Esse post do Instagram só tem fotos, não um vídeo.', 'LINK-FOTOS');
+        if (!videos.length && r.media_details.length) throw new LinkError('منشور Instagram هذا صور فقط، وليس فيديو.', 'LINK-FOTOS');
         return nonEmpty(videos).map(url => ({ url, title: r.post_info?.caption }));
       },
     },
@@ -146,7 +146,7 @@ const SOURCES: Record<Platform, Source[]> = {
       name: 'youtubei.js',
       async resolve(link) {
         const id = youtubeId(link);
-        if (!id) throw new LinkError('Não reconheci esse link do YouTube.', 'LINK-INVALIDO');
+        if (!id) throw new LinkError('لم أتعرّف على رابط YouTube هذا.', 'LINK-INVALIDO');
         const { Innertube, Log } = await import('youtubei.js');
         Log.setLevel(Log.Level.NONE);
         const yt = await Innertube.create({ retrieve_player: false });
@@ -161,7 +161,7 @@ const SOURCES: Record<Platform, Source[]> = {
             expectedBytes: f.content_length || Math.round((f.bitrate ?? 0) / 8 * (f.approx_duration_ms ?? 0) / 1000) || undefined,
           }));
         }
-        throw new Error('nenhum formato com áudio');
+        throw new Error('لا صيغة فيها صوت');
       },
     },
   ],
@@ -172,14 +172,14 @@ const SOURCES: Record<Platform, Source[]> = {
       name: 'X (incorporar)',
       async resolve(link) {
         const id = xStatusId(link);
-        if (!id) throw new LinkError('Não reconheci esse link do X.', 'LINK-INVALIDO');
+        if (!id) throw new LinkError('لم أتعرّف على رابط X هذا.', 'LINK-INVALIDO');
         const res = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&token=${xSyndicationToken(id)}&lang=pt`,
           { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const post = await res.json() as { text?: string; mediaDetails?: XMedia[]; quoted_tweet?: { mediaDetails?: XMedia[] } };
         const media = post.mediaDetails?.length ? post.mediaDetails : post.quoted_tweet?.mediaDetails ?? [];
         const urls = pickXVideo(media);
-        if (!urls.length && media.length) throw new LinkError('Esse post do X só tem fotos, não um vídeo.', 'LINK-FOTOS');
+        if (!urls.length && media.length) throw new LinkError('منشور X هذا صور فقط، وليس فيديو.', 'LINK-FOTOS');
         return urls.map(url => ({ url, title: post.text }));
       },
     },
@@ -198,7 +198,7 @@ async function fetchLimited(c: Candidate, maxBytes: number): Promise<Buffer> {
   const res = await fetch(c.url, { headers: { 'User-Agent': UA, ...c.headers }, redirect: 'follow', signal: AbortSignal.timeout(90_000) });
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
   const type = res.headers.get('content-type') ?? '';
-  if (/text\/html|application\/json/.test(type)) throw new Error(`resposta não é vídeo (${type})`);
+  if (/text\/html|application\/json/.test(type)) throw new Error(`الرد ليس فيديو (${type})`);
   const length = Number(res.headers.get('content-length') ?? 0);
   if (isTruncated(length, c.expectedBytes)) { await res.body.cancel(); throw new Error(`arquivo incompleto (${length} de ~${c.expectedBytes} bytes)`); }
   if (length > maxBytes) { await res.body.cancel(); throw new TooBigError(); }
@@ -276,7 +276,7 @@ export async function downloadFromLink(link: FoundLink, options: LinkDownloadOpt
     let candidates: Candidate[];
     try {
       candidates = await withTimeout(source.resolve(link.url), 45_000, source.name);
-      if (!candidates.length) throw new Error('nenhum vídeo no resultado');
+      if (!candidates.length) throw new Error('لا فيديو في النتيجة');
     } catch (error) {
       if (error instanceof LinkError) { userError ??= error; continue; }
       log(`${source.name} falhou: ${error instanceof Error ? error.message : error}`);
@@ -312,8 +312,8 @@ export async function downloadFromLink(link: FoundLink, options: LinkDownloadOpt
     }
   }
 
-  if (blocked && !ytDlp) throw new LinkError('O YouTube bloqueou o download desse vídeo. Tente outro vídeo; quem cuida do bot resolve instalando o yt-dlp.', 'LINK-BLOQUEADO');
-  if (tooBig) throw new ConversionError(`O vídeo passa de ${Math.round(maxBytes / 1024 / 1024)} MB.`, 'TAMANHO');
+  if (blocked && !ytDlp) throw new LinkError('منع YouTube تنزيل هذا الفيديو. جرّب فيديو آخر؛ ومَن يدير البوت يحلّها بتثبيت yt-dlp.', 'LINK-BLOQUEADO');
+  if (tooBig) throw new ConversionError(`حجم الفيديو أكبر من ${Math.round(maxBytes / 1024 / 1024)} ميغابايت.`, 'TAMANHO');
   throw new LinkError(linkFailMessage(link.platform, ytDlp), 'LINK-BAIXAR');
 }
 
@@ -322,10 +322,10 @@ export async function downloadFromLink(link: FoundLink, options: LinkDownloadOpt
  * instagram-url-direct (401) até em post público; quem ainda baixa é o yt-dlp, se estiver em dia.
  */
 export function linkFailMessage(platform: Platform, ytDlp: boolean): string {
-  const start = `Não consegui baixar esse vídeo do ${PLATFORM_NAME[platform]}. `;
-  if (platform !== 'instagram') return start + 'Confira se o link está certo e o vídeo é público.';
+  const start = `لم أستطع تنزيل هذا الفيديو من ${PLATFORM_NAME[platform]}. `;
+  if (platform !== 'instagram') return start + 'تأكد أن الرابط صحيح والفيديو عام.';
   return start + (ytDlp
-    ? 'Se o post é público, quem cuida do bot resolve atualizando o yt-dlp.'
+    ? 'إن كان المنشور عامًا، يحلّها مَن يدير البوت بتحديث yt-dlp.'
     : 'O Instagram bloqueia o baixador simples; quem cuida do bot resolve instalando o yt-dlp.');
 }
 

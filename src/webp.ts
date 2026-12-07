@@ -66,7 +66,7 @@ export type WebpInfo ={ width: number; height: number; animated: boolean; frames
 /** Lê os blocos RIFF de um WebP sem decodificar imagens. Lança erro se o arquivo estiver malformado. */
 export function inspectWebp(data: Buffer): WebpInfo {
   if (data.length < 20 || data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 8, 12) !== 'WEBP')
-    throw new Error('Não é um arquivo WebP.');
+    throw new Error('ليس ملف WebP.');
   if (data.readUInt32LE(4) + 8 !== data.length) throw new Error('Tamanho RIFF inconsistente.');
   let offset = 12, width = 0, height = 0, animated = false, frames = 0, durationMs = 0;
   while (offset + 8 <= data.length) {

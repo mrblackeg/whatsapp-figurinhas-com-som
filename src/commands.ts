@@ -34,87 +34,123 @@ const ALIASES: Record<string, Command> = {
   '!soadm': 'soadm', '!soadms': 'soadm', '!onlyadmins': 'soadm',
   '!auto': 'auto', '!autofig': 'auto', '!autofigurinha': 'auto',
   '!pacote': 'pacote', '!nomepacote': 'pacote',
+  // Árabe: o conjunto principal de comandos. Os de português continuam valendo como apelidos.
+  '!ملصق': 'som', '!صوت': 'som',
+  '!عادي': 'figurinha', '!ملصق_عادي': 'figurinha',
+  '!فيديو': 'video',
+  '!صورة': 'foto',
+  '!تسمية': 'roubar',
+  '!مساعدة': 'ajuda', '!قائمة': 'ajuda',
+  '!مالك': 'dono',
+  '!تحديث': 'atualizar',
+  '!أخطاء': 'erros',
+  '!دخول': 'entrar',
+  '!خروج': 'sair',
+  '!مجموعات': 'grupos',
+  '!خاص': 'privado',
+  '!لوحة': 'painel',
+  '!كتم': 'silenciar',
+  '!تشغيل': 'ativar',
+  '!مشرفين': 'soadm',
+  '!تلقائي': 'auto',
+  '!حزمة': 'pacote',
 };
+
+/** Palavras árabes que valem o mesmo que as palavras portuguesas já aceitas depois do comando. */
+const KEYWORDS: Record<string, string> = {
+  'تشغيل': 'on', 'تفعيل': 'on', 'نعم': 'sim',
+  'إيقاف': 'off', 'تعطيل': 'off', 'لا': 'não',
+  'كامل': 'inteiro', 'كاملة': 'inteiro',
+  'الكل': 'todos',
+  'جديد': 'novos', 'نشط': 'ativos', 'نشطة': 'ativos', 'مكتوم': 'silenciados', 'مكتومة': 'silenciados',
+  'المالك': 'dono', 'صامت': 'calado', 'يرد': 'responde',
+  'افتراضي': 'padrão', 'أسود': 'preto', 'عادي': 'normal',
+};
+
+/** Troca as palavras árabes pelas portuguesas equivalentes, para o resto do código seguir igual. */
+export function normalizeKeywords(text: string): string {
+  return text.split(/(\s+)/).map(token => KEYWORDS[token] ?? token).join('');
+}
 
 /**
  * Menu do !ajuda, no formato do WhatsApp: *negrito*, _itálico_, `código` e "> " para citação.
  * Curto e em blocos, para dar para bater o olho no celular.
  */
 export const HELP_TEXT = [
-  '🔊 *FIGURINHAS COM SOM*',
+  '🔊 *ملصقات بالصوت*',
   '',
-  '🎬 `!som` → vídeo ou GIF vira figurinha *com som*',
-  '🖼️ `!fig` → foto, vídeo ou GIF vira figurinha',
-  '🔁 `!video` · `!foto` → figurinha vira vídeo ou foto',
-  '✏️ `!roubar Nome` → muda o nome de uma figurinha',
-  '_Mande com a legenda, ou responda à mídia com o comando._',
+  '🎬 `!ملصق` → فيديو أو GIF يصبح ملصقًا *بالصوت*',
+  '🖼️ `!عادي` → صورة أو فيديو أو GIF يصبح ملصقًا',
+  '🔁 `!فيديو` · `!صورة` → الملصق يصبح فيديو أو صورة',
+  '✏️ `!تسمية الاسم` → يغيّر اسم الملصق',
+  '_أرسل الأمر مع الوسائط، أو رُدّ به على الوسائط._',
   '',
   '📖 *Mais:* `!ajuda link` · `!ajuda trecho` · `!ajuda limites`',
 ].join('\n');
 
 /** Linha a mais no menu para os adms do grupo. */
-export const GROUP_ADMIN_MENU_LINE = '👑 *Adm do grupo:* `!painel` configura o bot aqui';
+export const GROUP_ADMIN_MENU_LINE = '👑 *مشرف المجموعة:* `!لوحة` تضبط البوت هنا';
 /** Linha a mais no menu para quem cuida do bot. */
-export const OWNER_MENU_LINE = '🛠️ *Dono:* `!dono` (painel) · `!ajuda dono` (todos os comandos)';
+export const OWNER_MENU_LINE = '🛠️ *المالك:* `!مالك` (لوحة) · `!مساعدة مالك` (كل الأوامر)';
 
 /** Parte da ajuda que só aparece para quem cuida do bot (o próprio número do bot e o `ADMIN_NUMBERS`). */
 export const ADMIN_HELP_TEXT = [
-  '🛠️ *COMANDOS DO DONO*',
-  '`!dono` → painel: como o bot está, com atalhos',
-  '`!atualizar` → procura e instala a versão nova · `!atualizar off`/`on` → automática',
-  '`!erros` → últimos erros · `!erros a1b2c3` → detalhes de um',
+  '🛠️ *أوامر المالك*',
+  '`!مالك` → لوحة: حالة البوت مع اختصارات',
+  '`!تحديث` → يبحث عن إصدار جديد ويثبّته · `!تحديث إيقاف`/`تشغيل` → التلقائي',
+  '`!أخطاء` → آخر الأخطاء · `!أخطاء a1b2c3` → تفاصيل خطأ واحد',
   '',
-  '*GRUPOS* 👥',
-  '`!entrar https://chat.whatsapp.com/...` → entro no grupo',
-  '`!grupos` → todos os grupos em que estou, com atalhos',
-  '`!painel 3` · `!silenciar 3` · `!ativar 3` · `!sair 3` → o grupo 3 da lista',
-  '`!silenciar todos` / `!ativar todos`',
-  '`!grupos novos silenciados` / `ativos` → como começam os grupos novos',
-  '`!grupos dono responde` / `calado` → nos grupos silenciados, atendo você ou não',
-  '`!privado off` / `on` → conversas privadas',
+  '*المجموعات* 👥',
+  '`!دخول https://chat.whatsapp.com/...` → أدخل المجموعة',
+  '`!مجموعات` → كل المجموعات التي أنا فيها، مع اختصارات',
+  '`!لوحة 3` · `!كتم 3` · `!تشغيل 3` · `!خروج 3` → المجموعة رقم 3 في القائمة',
+  '`!كتم الكل` / `!تشغيل الكل`',
+  '`!مجموعات جديد مكتوم` / `نشط` → كيف تبدأ المجموعات الجديدة',
+  '`!مجموعات المالك يرد` / `صامت` → في المجموعات المكتومة، هل أرد عليك',
+  '`!خاص إيقاف` / `تشغيل` → المحادثات الخاصة',
 ].join('\n');
 
 /** Comandos de texto dos adms do grupo (o !painel faz o mesmo tocando nas opções). */
 export const GROUP_ADMIN_HELP_TEXT = [
-  '👑 *PARA OS ADMS DO GRUPO*',
-  '`!painel` → painel do grupo: toque nas opções da enquete',
-  '`!silenciar` / `!ativar` → calo ou volto a responder aqui',
-  '`!soadm on` / `off` → só os adms usam o bot aqui',
-  '`!auto on` / `off` → toda foto, GIF ou vídeo curto vira figurinha',
-  '`!pacote Nome | Autor` → nome das figurinhas feitas aqui · `!pacote padrão` volta ao normal',
+  '👑 *لِمشرفي المجموعة*',
+  '`!لوحة` → لوحة المجموعة: اضغط على خيارات الاستطلاع',
+  '`!كتم` / `!تشغيل` → أكتم أو أعود للرد هنا',
+  '`!مشرفين تشغيل` / `إيقاف` → المشرفون فقط يستخدمون البوت هنا',
+  '`!تلقائي تشغيل` / `إيقاف` → كل صورة أو GIF أو فيديو قصير يصبح ملصقًا',
+  '`!حزمة الاسم | المؤلف` → اسم الملصقات المصنوعة هنا · `!حزمة افتراضي` يعود للوضع العادي',
 ].join('\n');
 
 /** Tópicos do "!ajuda <tópico>": os detalhes que não cabem no menu curto. */
 const HELP_TOPICS: Record<string, string> = {
   link: [
-    '🔗 *DIRETO DO LINK*',
-    '`!som https://youtu.be/...` → figurinha com som',
-    '`!fig https://www.tiktok.com/...` → figurinha comum',
-    '_Funciona com YouTube, TikTok, Instagram e X (Twitter). Também dá para responder a uma mensagem com o link._',
-    '_De link, sem dizer o fim do trecho, saem 10 s. Link do YouTube com ?t= já começa no ponto certo._',
+    '🔗 *مباشرة من الرابط*',
+    '`!ملصق https://youtu.be/...` → ملصق بالصوت',
+    '`!عادي https://www.tiktok.com/...` → ملصق عادي',
+    '_يعمل مع YouTube و TikTok و Instagram و X (Twitter). ويمكن أيضًا الرد على رسالة فيها الرابط._',
+    '_من رابط بدون تحديد نهاية المقطع: 10 ثوانٍ. ورابط YouTube فيه ?t= يبدأ من النقطة الصحيحة._',
   ].join('\n'),
   trecho: [
-    '✂️ *ESCOLHA O TRECHO*',
-    '`!som 0:42` → começa em 0:42',
-    '`!som 0:42-1:05` → só esse pedaço (até 30 s com som, 10 s sem som)',
-    '_Vale para vídeo enviado e para link. Formatos: 42 · 42s · 0:42 · 1:02:03._',
+    '✂️ *اختيار المقطع*',
+    '`!ملصق 0:42` → يبدأ عند 0:42',
+    '`!ملصق 0:42-1:05` → هذا المقطع فقط (حتى 30 ثانية بالصوت، 10 بدون صوت)',
+    '_ينطبق على الفيديو المرسل وعلى الرابط. الصيغ: 42 · 42s · 0:42 · 1:02:03._',
     '',
-    '🔲 *IMAGEM INTEIRA*',
-    '`!som inteiro` ou `!fig inteiro` → não corta as bordas',
+    '🔲 *الصورة كاملة*',
+    '`!ملصق كامل` أو `!عادي كامل` → لا يقطع الأطراف',
   ].join('\n'),
   video: [
-    '🔁 *FIGURINHA → VÍDEO OU FOTO*',
-    'Responda a uma figurinha com:',
-    '`!video` → vídeo (com o som, se for figurinha com som)',
-    '`!foto` → foto',
-    '_Fundo branco; para preto, use_ `!video preto` _ou_ `!foto preto`.',
+    '🔁 *من ملصق إلى فيديو أو صورة*',
+    'رُدّ على ملصق بـ:',
+    '`!فيديو` → فيديو (بالصوت إذا كان الملصق بصوت)',
+    '`!صورة` → صورة',
+    '_الخلفية بيضاء؛ للأسود استخدم_ `!فيديو أسود` _أو_ `!صورة أسود`.',
   ].join('\n'),
   limites: [
-    '📏 *LIMITES*',
-    '⏱️ com som até 30 s · sem som até 10 s · 📦 arquivo até 16 MB',
+    '📏 *الحدود*',
+    '⏱️ بالصوت حتى 30 ثانية · بدون صوت حتى 10 ثوانٍ · 📦 الملف حتى 16 ميغابايت',
     '',
-    '*O QUE AS REAÇÕES QUEREM DIZER*',
-    '🕒 na fila · ⏳ fazendo · 🔊 com som · ✅ pronta · ❌ deu erro',
+    '*ماذا تعني التفاعلات*',
+    '🕒 في الانتظار · ⏳ قيد التنفيذ · 🔊 بالصوت · ✅ جاهز · ❌ حدث خطأ',
   ].join('\n'),
   painel: GROUP_ADMIN_HELP_TEXT,
   dono: ADMIN_HELP_TEXT,
@@ -126,6 +162,7 @@ const TOPIC_ALIASES: Record<string, string> = {
   limite: 'limites', reações: 'limites', reacoes: 'limites',
   adm: 'painel', adms: 'painel', grupo: 'painel', grupos: 'painel',
   roubar: 'roubar', renomear: 'roubar',
+  'رابط': 'link', 'مقطع': 'trecho', 'حدود': 'limites', 'لوحة': 'painel', 'مالك': 'dono', 'فيديو': 'video',
 };
 
 /**
@@ -142,15 +179,15 @@ export function helpText(text: string, who: { owner: boolean; groupAdmin: boolea
 
 /** Explicação do !roubar, para quando usarem errado (sem responder a uma figurinha, ou sem o nome). */
 export const STEAL_HELP = [
-  '✏️ *Como renomear uma figurinha*',
-  '*Responda à figurinha* com o comando e o novo nome:',
-  '`!roubar Nome do pacote | Seu nome`',
+  '✏️ *كيف تسمّي ملصقًا*',
+  '*رُدّ على الملصق* بالأمر والاسم الجديد:',
+  '`!تسمية اسم الحزمة | اسمك`',
   '',
-  'Exemplos:',
-  '`!roubar Minhas figurinhas | Ana`',
-  '`!roubar Figurinhas do grupo` _(só o nome do pacote)_',
+  'أمثلة:',
+  '`!تسمية ملصقاتي | أحمد`',
+  '`!تسمية ملصقات المجموعة` _(اسم الحزمة فقط)_',
   '',
-  '_Para responder: segure a figurinha (no computador, clique com o botão direito) e toque em Responder._',
+  '_للرد: اضغط مطولًا على الملصق (على الحاسوب: زر الفأرة الأيمن) ثم اختر الرد._',
 ].join('\n');
 
 /** Nome do pacote e autor no máximo deste tamanho (o WhatsApp corta nomes longos de qualquer jeito). */
@@ -215,8 +252,8 @@ export function choppyNotice(
   const { fps, sourceFps, clipSeconds } = result;
   if (!fps || !clipSeconds || fps > CHOPPY_FPS || (sourceFps ?? Infinity) <= fps || clipSeconds <= DEFAULT_SECONDS + 0.5) return undefined;
   const start = startOffset + (result.startSeconds ?? 0);
-  return `Ficou meio travada (${fps} quadros por segundo) porque é longa: para caber no limite do WhatsApp, tirei quadros. ` +
-    `Para ficar mais fluida, use um trecho menor, por exemplo *!som ${formatTime(start)}-${formatTime(start + DEFAULT_SECONDS)}*.`;
+  return `بقيت متقطعة (${fps} إطارًا في الثانية) لأنها طويلة: لأدخل في حد واتساب، حذفت بعض الإطارات. ` +
+    `لتصبح أنعم، استخدم مقطعًا أقصر، مثل *!ملصق ${formatTime(start)}-${formatTime(start + DEFAULT_SECONDS)}*.`;
 }
 
 /** Trecho escolhido do vídeo, em segundos. */
@@ -248,10 +285,10 @@ export function parseClip(text: string): Clip | { error: string } | undefined {
   if (!timeLike) return undefined;
   const [from, to] = timeLike.split('-');
   const start = parseTime(from!);
-  if (start === undefined) return { error: `Não entendi o tempo "${timeLike}". Use assim: *!som 0:42* ou *!som 0:42-0:47*.` };
+  if (start === undefined) return { error: `لم أفهم الوقت "${timeLike}". استخدم هكذا: *!ملصق 0:42* أو *!ملصق 0:42-0:47*.` };
   if (to === undefined) return { start };
   const end = parseTime(to);
-  if (end === undefined || end <= start) return { error: `O fim do trecho precisa vir depois do começo. Ex.: *!som 0:42-0:47*.` };
+  if (end === undefined || end <= start) return { error: `نهاية المقطع يجب أن تأتي بعد بدايته. مثال: *!ملصق 0:42-0:47*.` };
   return { start, seconds: end - start };
 }
 
@@ -269,8 +306,8 @@ export function assumedBrazilian(raw: string): boolean {
 export function allowedNumberWarnings(entries: string[]): string[] {
   return entries.filter(assumedBrazilian).map(entry => {
     const d = entry.replace(/\D/g, '');
-    return `Considerei ${d} um número brasileiro (+55 ${d.slice(0, 2)} ${d.slice(2)}). ` +
-      'Se for de outro país, escreva com o código do país (ex.: 1 para EUA, 7 para Rússia).';
+    return `اعتبرت ${d} رقمًا برازيليًا (+55 ${d.slice(0, 2)} ${d.slice(2)}). ` +
+      'إذا كان من بلد آخر، اكتبه مع رمز البلد (مثل 1 للولايات المتحدة، 20 لمصر).';
   });
 }
 
@@ -293,8 +330,9 @@ export function phoneVariants(raw: string): string[] {
 
 /** Texto ou legenda da mensagem, já sem os embrulhos (temporária, visualização única etc.). */
 export function messageText(content: proto.IMessage | undefined): string {
-  return (content?.conversation ?? content?.extendedTextMessage?.text ?? content?.imageMessage?.caption
+  const raw = (content?.conversation ?? content?.extendedTextMessage?.text ?? content?.imageMessage?.caption
     ?? content?.videoMessage?.caption ?? content?.documentMessage?.caption ?? '').trim();
+  return normalizeKeywords(raw);
 }
 
 export function parseCommand(text: string): Command | undefined {

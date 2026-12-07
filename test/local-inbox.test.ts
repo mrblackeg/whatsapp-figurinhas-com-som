@@ -91,7 +91,7 @@ test('entrada local: servidor recusa sem senha e entrega a figurinha com a senha
     // A página: abre sem senha, não pode ir dentro de outro site, e manda arquivos sem senha (mesma origem).
     const page = await fetch(`${url}/`);
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /Mandar figurinhas/);
+    assert.match(await page.text(), /إرسال ملصقات/);
     assert.match(page.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/);
     const self = `http://127.0.0.1:${port}`;
     const file = await fetch(`${url}/arquivo?ajuste=inteiro`, {

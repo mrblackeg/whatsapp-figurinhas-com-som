@@ -1,8 +1,5 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: ❓ Dúvida de instalação ou de uso
-    url: https://github.com/coelhobugado/whatsapp-figurinhas-com-som/discussions/categories/q-a
-    about: Pergunte nas Discussões; a resposta fica para quem tiver a mesma dúvida.
-  - name: 📖 Solução de problemas
-    url: https://github.com/coelhobugado/whatsapp-figurinhas-com-som#solução-de-problemas
-    about: Os problemas mais comuns e como resolver cada um.
+  - name: 📖 حل المشاكل الشائعة
+    url: https://github.com/mrblackeg/whatsapp-figurinhas-com-som#حل-المشاكل
+    about: المشاكل الأكثر شيوعًا وطريقة حلّها، قبل فتح بلاغ.

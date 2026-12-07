@@ -51,7 +51,7 @@ function decodeBase64(value: unknown, field: string): Buffer | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value !== 'string') throw new InboxError(`"${field}" precisa ser texto em base64.`);
   const clean = value.replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
-  if (!BASE64.test(clean)) throw new InboxError(`"${field}" não é base64 válido.`);
+  if (!BASE64.test(clean)) throw new InboxError(`"${field}" ليس base64 صالحًا.`);
   return Buffer.from(clean, 'base64');
 }
 
@@ -61,7 +61,7 @@ export const isWebp = (data: Buffer) => data.subarray(0, 4).toString('latin1') =
 
 /** Lê e confere o JSON de POST /figurinha. */
 export function parseInboxBody(json: unknown): InboxSticker {
-  if (!json || typeof json !== 'object') throw new InboxError('Mande um JSON com "webp" (base64).');
+  if (!json || typeof json !== 'object') throw new InboxError('أرسل JSON فيه "webp" (base64).');
   const body = json as Record<string, unknown>;
   const webp = decodeBase64(body.webp, 'webp');
   if (!webp?.length) throw new InboxError('Faltou a figurinha ("webp" em base64).');
@@ -111,7 +111,7 @@ function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
       if (size <= max) chunks.push(chunk); // passou do limite: o resto é descartado e a resposta diz o motivo
     });
     req.on('end', () => {
-      if (size > max) reject(new InboxError(`Arquivo grande demais (máximo ${Math.max(1, Math.round(max / 1024 / 1024))} MB).`, 413));
+      if (size > max) reject(new InboxError(`الملف كبير جدًا (الحد الأقصى ${Math.max(1, Math.round(max / 1024 / 1024))} ميغابايت).`, 413));
       else resolve(Buffer.concat(chunks));
     });
     req.on('error', reject);
@@ -150,7 +150,7 @@ export function startLocalInbox(options: LocalInboxOptions): Server {
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors });
       res.end(JSON.stringify(body));
     };
-    if (checkCaller(req.headers, options.port)) { reply(403, { ok: false, erro: 'Só este computador pode usar a entrada local.' }); return; }
+    if (checkCaller(req.headers, options.port)) { reply(403, { ok: false, erro: 'هذا الجهاز وحده يستطيع استخدام المدخل المحلي.' }); return; }
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
     const path = (req.url ?? '').split('?')[0];
     if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
@@ -164,13 +164,13 @@ export function startLocalInbox(options: LocalInboxOptions): Server {
       return;
     }
     if (!samePage(req.headers, options.port) && !sameToken(bearer(req.headers), options.token)) {
-      reply(401, { ok: false, erro: 'Senha da entrada local errada. Veja com "entrada" na janela do bot.' });
+      reply(401, { ok: false, erro: 'كلمة سر المدخل المحلي خاطئة. اعرفها بأمر "entrada" في نافذة البوت.' });
       return;
     }
     if (req.method === 'GET' && path === '/estado') { reply(200, { ok: true, online: options.online() }); return; }
     try {
       if (req.method !== 'POST' || (path !== '/figurinha' && path !== '/arquivo')) throw new InboxError('Use POST /figurinha ou POST /arquivo.', 404);
-      if (!options.online()) throw new InboxError('O bot ainda não está conectado ao WhatsApp. Tente de novo em instantes.', 503);
+      if (!options.online()) throw new InboxError('البوت غير متصل بواتساب بعد. حاول بعد قليل.', 503);
       let result: InboxResult;
       if (path === '/figurinha') {
         const raw = await readBody(req, MAX_BODY_BYTES);

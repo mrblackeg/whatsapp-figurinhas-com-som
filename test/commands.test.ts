@@ -81,7 +81,7 @@ test('avisa quando um número do ALLOWED_NUMBERS foi tratado como brasileiro sem
   assert.equal(assumedBrazilian('14155550100'), false);
   const avisos = allowedNumberWarnings(['5511999998888', '79991234567', '4155550100', '14155550100']);
   assert.equal(avisos.length, 2);
-  assert.match(avisos[0]!, /79991234567.*\+55 79 991234567.*código do país/);
+  assert.match(avisos[0]!, /79991234567.*\+55 79 991234567.*رمز البلد/);
   assert.match(avisos[1]!, /4155550100.*\+55 41 55550100/);
 });
 
@@ -100,9 +100,9 @@ test('dica de trecho menor quando a figurinha longa sai travada', async () => {
   const { choppyNotice } = await import('../src/commands.js');
   // 30 s de vídeo de 30 fps que precisou descer para 5 quadros/s: avisa, sugerindo 10 s a partir do mesmo início.
   const aviso = choppyNotice({ fps: 5, sourceFps: 15, startSeconds: 0, clipSeconds: 30 });
-  assert.match(aviso ?? '', /5 quadros por segundo/);
-  assert.match(aviso ?? '', /!som 0:00-0:10/);
-  assert.match(choppyNotice({ fps: 6, sourceFps: 15, startSeconds: 12, clipSeconds: 20 }, 30) ?? '', /!som 0:42-0:52/);
+  assert.match(aviso ?? '', /5 إطارًا في الثانية/);
+  assert.match(aviso ?? '', /!ملصق 0:00-0:10/);
+  assert.match(choppyNotice({ fps: 6, sourceFps: 15, startSeconds: 12, clipSeconds: 20 }, 30) ?? '', /!ملصق 0:42-0:52/);
   // Fluida o bastante, trecho já curto, ou o vídeo já tinha poucos quadros: não avisa.
   assert.equal(choppyNotice({ fps: 10, sourceFps: 15, clipSeconds: 30 }), undefined);
   assert.equal(choppyNotice({ fps: 5, sourceFps: 15, clipSeconds: 10 }), undefined);

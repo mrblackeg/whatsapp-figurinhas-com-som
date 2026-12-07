@@ -93,7 +93,7 @@ const GROUP_PER_MINUTE = 20;        // comandos por grupo por minuto
 const JOB_TIMEOUT_MS = 3 * 60_000;  // tempo máximo de um pedido
 /** Respondido com mais atraso que isso (o bot estava fora do ar) ganha um "desculpe a demora". */
 const LATE_MS = 2 * 60_000;
-const LATE_TEXT = 'Desculpe a demora: eu estava fora do ar quando você mandou.';
+const LATE_TEXT = 'آسف على التأخير: لم أكن متصلًا عندما أرسلت.';
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'silent' });
 let socket: WASocket;
@@ -236,7 +236,7 @@ async function who(message: WAMessage): Promise<string> {
   const jid = message.key.remoteJid;
   const name = plainName(message.pushName);
   let person: string;
-  if (message.key.fromMe) person = 'número do bot';
+  if (message.key.fromMe) person = 'رقم البوت';
   else {
     const phone = await senderPhone(message).catch(() => undefined);
     person = phone ? `${formatPhone(phone)}${name ? ` (${name})` : ''}` : name || 'contato';
@@ -248,7 +248,7 @@ async function allowed(message: WAMessage): Promise<boolean> {
   if (message.key.fromMe || !ALLOWED.size) return true;
   const phone = await senderPhone(message);
   const ok = !!phone && (ALLOWED.has(phone) || ADMIN.has(phone));
-  if (!ok && DEBUG) log.debug(`recusado: remetente ${phone ? `…${phone.slice(-4)} (${phone.length} dígitos) não está em ALLOWED_NUMBERS` : 'sem número conhecido (só @lid, sem mapa para telefone)'}`);
+  if (!ok && DEBUG) log.debug(`recusado: remetente ${phone ? `…${phone.slice(-4)} (${phone.length} dígitos) não está em ALLOWED_NUMBERS` : 'رقم غير معروف (@lid فقط، بلا تعيين إلى هاتف)'}`);
   return ok;
 }
 
@@ -338,11 +338,11 @@ type UploadedAudio = ReturnType<typeof uploadStickerAudio>;
 /** Tenta a figurinha com som; devolve um aviso se precisou cair para a versão sem som. */
 async function trySoundSticker(message: WAMessage, media: { gif: boolean }, result: StickerResult,
   uploadedAudio: UploadedAudio | undefined, context: ErrorContext): Promise<{ sent: boolean; notice?: string; issue?: string }> {
-  if (!result.hasAudio) return { sent: false, notice: media.gif ? 'GIF não tem som, então mandei sem som.' : 'Esse vídeo não tem áudio, então mandei sem som.' };
-  if (result.audioSilent) return { sent: false, notice: 'O áudio desse vídeo está mudo, então mandei sem som.' };
+  if (!result.hasAudio) return { sent: false, notice: media.gif ? 'GIF بلا صوت، لذلك أرسلته بدون صوت.' : 'هذا الفيديو بلا صوت، لذلك أرسلته بدون صوت.' };
+  if (result.audioSilent) return { sent: false, notice: 'صوت هذا الفيديو صامت، لذلك أرسلته بدون صوت.' };
   if (!result.audio) {
-    const { footer, code, ref } = reportError(result.audioError ?? new Error('áudio vazio'), '!som (extrair áudio)', { context, code: 'AUDIO', silent: true });
-    return { sent: false, notice: `Não consegui extrair o áudio desse vídeo, então mandei sem som. ${footer}`, issue: `${code} · ref ${ref}` };
+    const { footer, code, ref } = reportError(result.audioError ?? new Error('صوت فارغ'), '!ملصق (استخراج الصوت)', { context, code: 'AUDIO', silent: true });
+    return { sent: false, notice: `لم أستطع استخراج صوت هذا الفيديو، لذلك أرسلته بدون صوت. ${footer}`, issue: `${code} · ref ${ref}` };
   }
   let attempt = 0;
   try {
@@ -359,7 +359,7 @@ async function trySoundSticker(message: WAMessage, media: { gif: boolean }, resu
   } catch (error) {
     const { footer, code, ref } = reportError(new SendError(technicalText(error), { cause: error }), '!som (envio com som)',
       { context, code: 'SOM-RECUSADO', silent: true });
-    return { sent: false, notice: `O WhatsApp recusou a versão com som, então mandei sem som. ${footer}`, issue: `${code} · ref ${ref}` };
+    return { sent: false, notice: `رفض واتساب النسخة بالصوت، لذلك أرسلتها بدون صوت. ${footer}`, issue: `${code} · ref ${ref}` };
   }
 }
 
@@ -372,8 +372,8 @@ function clipNotice(result: StickerResult, startOffset: number, explicit: boolea
   const start = startOffset + (result.startSeconds ?? 0);
   const end = start + (result.clipSeconds ?? result.durationMs / 1000);
   if (explicit || start > 0) return `Usei o trecho de ${formatTime(start)} a ${formatTime(end)}.`;
-  if (result.trimmed) return `Usei só os primeiros ${Math.round(end - start)} segundos. Para outro trecho, mande por exemplo *!som 0:42*` +
-    (end - start < MAX_SOUND_SECONDS - 0.5 ? `; para mais tempo (até ${MAX_SOUND_SECONDS} s com som), *!som 0:42-1:05*.` : '.');
+  if (result.trimmed) return `استخدمت أول ${Math.round(end - start)} ثانية فقط. لمقطع آخر أرسل مثلًا *!ملصق 0:42*` +
+    (end - start < MAX_SOUND_SECONDS - 0.5 ? `؛ ولمدة أطول (حتى ${MAX_SOUND_SECONDS} ثانية بالصوت): *!ملصق 0:42-1:05*.` : '.');
   return undefined;
 }
 
@@ -398,7 +398,7 @@ async function stickerSound(source: StickerSource, name: string, context: ErrorC
     .catch((error: unknown) => {
       const { footer } = reportError(new DownloadError(technicalText(error), { cause: error }), `${name} (som)`,
         { context, code: 'WA-DOWNLOAD', silent: true });
-      notices.push(`Não consegui baixar o som dessa figurinha, então ${whatHappens}. ${footer}`);
+      notices.push(`لم أستطع تنزيل صوت هذا الملصق، لذلك ${whatHappens}. ${footer}`);
       return undefined;
     });
 }
@@ -423,7 +423,7 @@ async function handleSteal(job: PendingJob): Promise<void> {
     const webp = await download(source.message);
     let info: ReturnType<typeof inspectWebp>;
     try { info = inspectWebp(webp); }
-    catch { throw new ConversionError('Essa figurinha veio num formato que não consigo abrir.', 'ARQUIVO-ILEGIVEL'); }
+    catch { throw new ConversionError('هذا الملصق بصيغة لا أستطيع فتحها.', 'ARQUIVO-ILEGIVEL'); }
     // Mantém os emojis que a figurinha já tinha (o WhatsApp usa nas sugestões).
     let emojis: string[] | undefined;
     try { const old = readStickerMetadata(webp)?.emojis; if (Array.isArray(old)) emojis = old.filter((e): e is string => typeof e === 'string'); }
@@ -522,22 +522,22 @@ function requestProblem(command: MediaCommand, text: string, message: WAMessage)
     // Usou errado (sem responder a uma figurinha ou sem o nome): explica como se faz.
     const source = findSticker(message);
     if (!source || !parseStealArgs(text)) return STEAL_HELP;
-    if (source.lottie) return 'Essa é uma figurinha animada oficial do WhatsApp, num formato que não dá para renomear.';
+    if (source.lottie) return 'هذا ملصق متحرك رسمي من واتساب، بصيغة لا يمكن تسميتها.';
     return undefined;
   }
   if (command === 'video' || command === 'foto') {
     const source = findSticker(message);
-    if (!source) return `Responda a uma figurinha com *!${command}* para ela virar ${command === 'video' ? 'vídeo' : 'foto'}.`;
-    if (source.lottie) return 'Essa é uma figurinha animada oficial do WhatsApp, num formato que não dá para converter.';
+    if (!source) return `رُدّ على ملصق بـ *!${command}* ليصبح ${command === 'video' ? 'فيديو' : 'صورة'}.`;
+    if (source.lottie) return 'هذا ملصق متحرك رسمي من واتساب، بصيغة لا يمكن تحويلها.';
     return undefined;
   }
   const media = findMedia(message);
   if (!media && !findMessageLink(message)) {
     return command === 'som'
-      ? 'Mande um vídeo com a legenda *!som*, responda a um vídeo com *!som*, ou mande *!som <link>* do TikTok, Instagram, YouTube ou X.'
-      : 'Mande uma foto, vídeo ou GIF com a legenda *!fig*, responda a um deles com *!fig*, ou mande *!fig <link>*.';
+      ? 'أرسل فيديو مع التعليق *!ملصق*، أو رُدّ على فيديو بـ *!ملصق*، أو أرسل *!ملصق <رابط>* من TikTok أو Instagram أو YouTube أو X.'
+      : 'أرسل صورة أو فيديو أو GIF مع التعليق *!عادي*، أو رُدّ على أحدها بـ *!عادي*، أو أرسل *!عادي <رابط>*.';
   }
-  if (media && media.fileLength > MAX_INPUT_BYTES) return 'Esse arquivo passa de 16 MB. Corte o vídeo ou mande um menor.';
+  if (media && media.fileLength > MAX_INPUT_BYTES) return 'هذا الملف أكبر من 16 ميغابايت. اقتطع من الفيديو أو أرسل ملفًا أصغر.';
   const clip = parseClip(text);
   if (clip && 'error' in clip) return clip.error;
   return undefined;
@@ -600,7 +600,7 @@ async function handle(job: PendingJob): Promise<void> {
       const result = await createStaticSticker(input, fit, meta);
       if (expired) return;
       await sendPlainSticker(message, result);
-      if (command === 'som') notices.push('Foto não tem som 🙂 Mandei uma figurinha comum.');
+      if (command === 'som') notices.push('الصورة بلا صوت 🙂 أرسلت ملصقًا عاديًا.');
       void react(message, '✅');
       if (notices.length) await reply(message, notices.join('\n'));
       stats.stickers++;
@@ -636,7 +636,7 @@ async function handle(job: PendingJob): Promise<void> {
         fit, meta, startSeconds: (clip?.start ?? 0) - startOffset, maxSeconds: Math.min(clipSeconds, MAX_SECONDS),
       });
       if (expired) return;
-      if (clipSeconds > MAX_SECONDS) notices.push(`Sem som a figurinha vai só até ${MAX_SECONDS} segundos.`);
+      if (clipSeconds > MAX_SECONDS) notices.push(`بدون صوت يصل الملصق إلى ${MAX_SECONDS} ثوانٍ فقط.`);
     }
     if (!withSound) await sendPlainSticker(message, result);
     const choppy = choppyNotice(result, startOffset);
@@ -689,9 +689,9 @@ function enqueue(job: PendingJob, actor?: string): AddResult {
 
 async function refusalNotice(message: WAMessage, reason: RefusalReason): Promise<void> {
   const person = personOf(message), chat = message.key.remoteJid!;
-  if (reason === 'pessoa') await notice(message, `fila-pessoa|${person}`, 'Você já tem pedidos na fila. Espere eles saírem e mande de novo.');
-  else if (reason === 'conversa') await notice(message, `fila-conversa|${chat}`, 'Já tem muitos pedidos desta conversa na fila. Esperem sair alguns e mandem de novo.');
-  else if (reason === 'cheia') await notice(message, `fila-cheia|${person}`, 'Estou com muitos pedidos agora. Tente de novo em um minuto.');
+  if (reason === 'pessoa') await notice(message, `fila-pessoa|${person}`, 'لديك طلبات في الانتظار. انتظر انتهاءها ثم أرسل مرة أخرى.');
+  else if (reason === 'conversa') await notice(message, `fila-conversa|${chat}`, 'هناك طلبات كثيرة من هذه المحادثة في الانتظار. انتظروا انتهاء بعضها ثم أرسلوا مرة أخرى.');
+  else if (reason === 'cheia') await notice(message, `fila-cheia|${person}`, 'لديّ طلبات كثيرة الآن. حاول بعد دقيقة.');
 }
 
 /** Pedidos que ficaram de antes de uma queda ou atualização (lidos ao abrir, retomados ao conectar). */
@@ -708,7 +708,7 @@ function resumePending(): void {
       pending.remove(job.id);
       const { footer } = reportError(new Error('O pedido começou duas vezes e o bot caiu nas duas.'), commandName(job.command),
         { context: { comando: commandName(job.command) }, code: 'TRAVOU' });
-      void reply(job.message, `Não consegui fazer esse pedido: ele travou o bot, então desisti dele. Tente com outro arquivo. ${footer}`);
+      void reply(job.message, `لم أستطع تنفيذ هذا الطلب: أوقف البوت، لذلك تخلّيت عنه. جرّب ملفًا آخر. ${footer}`);
       continue;
     }
     if (enqueue(job).status === 'refused') pending.remove(job.id);
@@ -730,7 +730,7 @@ async function runUpdate(): Promise<UpdateOutcome> {
   if (check.status !== 'available') return check;
   const { plan } = check;
   updating = true;
-  log.update(`versão nova ${plan.current} → ${plan.latest}`, 'terminando os pedidos em andamento...');
+  log.update(`versão nova ${plan.current} → ${plan.latest}`, 'إنهاء الطلبات الجارية...');
   await Promise.race([queue.idle(), wait(4 * 60_000)]);
   try {
     const { dependencies } = await plan.apply();
@@ -826,12 +826,12 @@ async function updateAction(action: UpdateAction, say: (text: string) => Promise
     const saved = await saveEnvSetting('AUTO_UPDATE', String(autoUpdate)).then(() => true,
       error => { log.warn('não consegui gravar no .env', technicalText(error)); return false; });
     await say((autoUpdate
-      ? 'Atualização automática *ligada*. Confiro se há versão nova a cada 6 horas.'
-      : 'Atualização automática *desligada*. Para atualizar uma vez, use *!atualizar*. Para ligar de novo, *!atualizar on*.') +
-      (saved ? '' : '\n(Não consegui gravar no arquivo .env, então isso vale só até o bot reiniciar.)'));
+      ? 'التحديث التلقائي *مفعّل*. أتحقق من إصدار جديد كل 6 ساعات.'
+      : 'التحديث التلقائي *متوقف*. للتحديث مرة واحدة استخدم *!تحديث*. ولتشغيله مجددًا: *!تحديث تشغيل*.') +
+      (saved ? '' : '\n(لم أستطع الكتابة في ملف .env، لذلك يسري هذا حتى يعيد البوت التشغيل فقط.)'));
     return;
   }
-  if (updating) { await say('Já estou me atualizando. Volto em instantes.'); return; }
+  if (updating) { await say('أنا أُحدّث نفسي الآن. أعود بعد لحظات.'); return; }
   await mark('⏳');
   const outcome = await runUpdate();
   if (outcome.status === 'updated') {
@@ -842,33 +842,33 @@ async function updateAction(action: UpdateAction, say: (text: string) => Promise
   }
   await mark(outcome.status === 'current' ? '✅' : '❌');
   await say(outcome.status === 'current'
-    ? `O bot já está na versão mais nova (${outcome.version}). Atualização automática: *${autoUpdate ? 'ligada' : 'desligada'}*.`
-    : `Não atualizei: ${outcome.reason}.`);
+    ? `البوت على أحدث إصدار (${outcome.version}). التحديث التلقائي: *${autoUpdate ? 'مفعّل' : 'متوقف'}*.`
+    : `لم أُحدّث: ${outcome.reason}.`);
 }
 
 async function handleUpdateCommand(text: string, message: WAMessage, actor: string): Promise<void> {
   if (!(await isAdmin(message))) {
     log.warn(`${actor} tentou !atualizar`, 'só quem cuida do bot pode');
-    await reply(message, 'Só quem cuida do bot pode usar o *!atualizar*.');
+    await reply(message, 'مَن يدير البوت وحده يستطيع استخدام *!تحديث*.');
     return;
   }
   const action = parseUpdateAction(text);
   log.info(`${actor} usou ${text.trim().split(/\s+/).slice(0, 2).join(' ')}`);
-  if (!action) { await reply(message, 'Use *!atualizar* para atualizar agora, ou *!atualizar off* / *!atualizar on* para a atualização automática.'); return; }
+  if (!action) { await reply(message, 'استخدم *!تحديث* للتحديث الآن، أو *!تحديث إيقاف* / *!تحديث تشغيل* للتحديث التلقائي.'); return; }
   await updateAction(action, text => reply(message, text), emoji => react(message, emoji));
 }
 
 const WINDOW_HELP = [
-  '*status*             como o bot está: conexão, fila, versão, contagem',
-  '*atualizar*          procura e instala a versão nova agora',
-  '*atualizar off / on* desliga ou liga a atualização automática',
-  '*erros*              últimos erros   ·   *erros <ref>* detalhes de um',
-  '*grupos*             todos os grupos do bot · *grupos novos ativos / silenciados*',
-  '                     *grupos dono calado / responde* (você nos grupos silenciados)',
-  '*privado on / off*   liga ou desliga as conversas privadas',
-  '*entrada*            senha e endereço da entrada local (extensão do navegador)',
-  '*limpar*             limpa a tela',
-  '*sair*               desliga o bot (o mesmo que Ctrl + C)',
+  '*status*             حالة البوت: الاتصال، الطابور، الإصدار، العدّ',
+  '*atualizar*          يبحث عن إصدار جديد ويثبّته الآن',
+  '*atualizar off / on* يوقف أو يشغّل التحديث التلقائي',
+  '*erros*              آخر الأخطاء   ·   *erros <ref>* تفاصيل خطأ واحد',
+  '*grupos*             كل مجموعات البوت · *grupos novos ativos / silenciados*',
+  '                     *grupos dono calado / responde* (أنت في المكتومة)',
+  '*privado on / off*   يشغّل أو يوقف المحادثات الخاصة',
+  '*entrada*            كلمة السر وعنوان المدخل المحلي (إضافة المتصفح)',
+  '*limpar*             ينظف الشاشة',
+  '*sair*               يوقف البوت (مثل Ctrl + C)',
 ].join('\n');
 
 const row = (name: string, value: string) => `*${name}*${' '.repeat(Math.max(1, 13 - name.length))}${value}`;
@@ -876,22 +876,22 @@ const row = (name: string, value: string) => `*${name}*${' '.repeat(Math.max(1, 
 /** Resumo do "status": tudo que não precisa ficar o tempo todo na tela. */
 function statusText(): string {
   return [
-    row('Conexão', `${online ? 'online' : 'reconectando'} · aberto há ${formatAge(Math.round((Date.now() - stats.since) / 1000))}`),
-    row('Feitas', `${stats.stickers} figurinha(s) · ${stats.failures} erro(s) desde que abriu`),
-    row('Fila', `${queue.runningCount} fazendo · ${queue.waitingCount} esperando · até ${MAX_PARALLEL} ao mesmo tempo, ${MAX_PENDING} no total`),
-    row('Quem usa', `${ALLOWED.size ? `${ALLOWED_LIST.length} número(s) do ALLOWED_NUMBERS` : 'qualquer pessoa'}` +
+    row('الاتصال', `${online ? 'متصل' : 'يعيد الاتصال'} · مفتوح منذ ${formatAge(Math.round((Date.now() - stats.since) / 1000))}`),
+    row('المنجَز', `${stats.stickers} ملصق · ${stats.failures} خطأ منذ التشغيل`),
+    row('الطابور', `${queue.runningCount} قيد التنفيذ · ${queue.waitingCount} في الانتظار · حتى ${MAX_PARALLEL} معًا، ${MAX_PENDING} إجمالًا`),
+    row('من يستخدمه', `${ALLOWED.size ? `${ALLOWED_LIST.length} رقمًا من ALLOWED_NUMBERS` : 'أي شخص'}` +
       `${ADMIN.size ? ` · ${ADMIN_LIST.length} dono(s) no ADMIN_NUMBERS` : ''}`),
-    row('Onde', groups.summary()),
-    row('Entrada local', LOCAL_INBOX ? `ligada em http://127.0.0.1:${LOCAL_INBOX_PORT} (digite entrada)` : 'desligada (LOCAL_INBOX=true liga)'),
-    row('Atualização', autoUpdate ? 'automática (ao abrir e a cada 6 h)' : 'desligada (digite atualizar para instalar)'),
-    row('Versão', `${VERSION} · Node ${process.versions.node} · FFmpeg ${FFMPEG_VERSION ?? 'não encontrado'}`),
-    row('Pendentes', `${pending.size} pedido(s) salvos em ${DATA_DIR}${DEBUG ? ' · log detalhado ligado' : ''}`),
+    row('أين', groups.summary()),
+    row('المدخل المحلي', LOCAL_INBOX ? `مفعّل على http://127.0.0.1:${LOCAL_INBOX_PORT} (اكتب entrada)` : 'متوقف (LOCAL_INBOX=true يفعّله)'),
+    row('التحديث', autoUpdate ? 'تلقائي (عند الفتح وكل 6 ساعات)' : 'متوقف (اكتب atualizar للتثبيت)'),
+    row('الإصدار', `${VERSION} · Node ${process.versions.node} · FFmpeg ${FFMPEG_VERSION ?? 'غير موجود'}`),
+    row('المعلّق', `${pending.size} طلبًا محفوظًا في ${DATA_DIR}${DEBUG ? ' · سجل مفصّل مفعّل' : ''}`),
   ].join('\n');
 }
 
-function showOnline(text = 'bot iniciado · ouvindo comandos'): void {
+function showOnline(text = 'البوت يعمل · يسمع الأوامر'): void {
   log.online(paint.bold(text));
-  log.detail(`WhatsApp: !som · !fig · !ajuda      nesta janela: ${TERMINAL ? 'digite ajuda' : 'Ctrl + C para sair'}`);
+  log.detail(`WhatsApp: !ملصق · !عادي · !مساعدة      في هذه النافذة: ${TERMINAL ? 'اكتب ajuda' : 'Ctrl + C للخروج'}`);
 }
 
 /** Comandos digitados na janela do bot, no prompt "›" (com ou sem "!"). */
@@ -917,7 +917,7 @@ function listenTerminal(): void {
       log.block(localInboxText());
     } else if (name === 'grupos' || name === 'privado') {
       terminalGroupCommand(name, arg, line).catch(error => logError('falha nos grupos', error, technicalText(error)));
-    } else log.info(`não conheço "${name}"`, 'digite ajuda para ver os comandos');
+    } else log.info(`لا أعرف "${name}"`, 'اكتب ajuda لعرض الأوامر');
   });
   attachPrompt(rl);
 }
@@ -969,7 +969,7 @@ async function onMessage(message: WAMessage): Promise<void> {
     return;
   }
   if (updating) {
-    if (await notice(message, `atualizando|${person}`, 'Estou instalando uma versão nova do bot. Mande de novo daqui a um minuto.'))
+    if (await notice(message, `atualizando|${person}`, 'أثبّت إصدارًا جديدًا من البوت. أرسل مرة أخرى بعد دقيقة.'))
       log.info(`${actor} usou ${name}`, 'pedi para mandar de novo depois da atualização');
     return;
   }
@@ -980,18 +980,18 @@ async function onMessage(message: WAMessage): Promise<void> {
     if (!personLimiter.hit(person)) {
       const until = floodGuard.strike(`p:${person}`);
       if (until) {
-        await notice(message, `pausa-pessoa|${person}`, `⏸️ Você mandou pedidos demais. Vou ignorar seus pedidos até ${hhmm(until)}.`);
+        await notice(message, `pausa-pessoa|${person}`, `⏸️ أرسلت طلبات كثيرة. سأتجاهل طلباتك حتى ${hhmm(until)}.`);
         log.warn(`${actor} mandou pedidos demais de novo`, `pausado até ${hhmm(until)}`);
-      } else if (await notice(message, `flood-pessoa|${person}`, 'Calma 🙂 Você mandou muitos pedidos seguidos. Espere um minuto e tente de novo.'))
+      } else if (await notice(message, `flood-pessoa|${person}`, 'على راحتك 🙂 أرسلت طلبات متتالية كثيرة. انتظر دقيقة وحاول مرة أخرى.'))
         log.warn(`${actor} mandou pedidos demais`, 'pedi para esperar um minuto (o resto do minuto é ignorado)');
       return;
     }
     if (isGroupJid(jid) && !groupLimiter.hit(jid)) {
       const until = floodGuard.strike(`g:${jid}`);
       if (until) {
-        await notice(message, `pausa-grupo|${jid}`, `⏸️ Muitos pedidos neste grupo. Vou dar uma pausa aqui até ${hhmm(until)}.`);
+        await notice(message, `pausa-grupo|${jid}`, `⏸️ طلبات كثيرة في هذه المجموعة. سأتوقف هنا حتى ${hhmm(until)}.`);
         log.warn(`${await groupName(jid)} mandou pedidos demais de novo`, `grupo pausado até ${hhmm(until)}`);
-      } else if (await notice(message, `flood-grupo|${jid}`, 'Muitos pedidos neste grupo agora. Esperem um minuto e mandem de novo.'))
+      } else if (await notice(message, `flood-grupo|${jid}`, 'طلبات كثيرة في هذه المجموعة الآن. انتظروا دقيقة ثم أرسلوا مرة أخرى.'))
         log.warn(`${await groupName(jid)} mandou pedidos demais`, 'pedi para esperarem um minuto');
       return;
     }
@@ -1037,7 +1037,7 @@ async function silenceReason(message: WAMessage, command: Command, person: strin
   if (floodGuard.pausedUntil(`g:${jid}`)) return adminRescue && await isGroupAdmin(message) ? undefined : 'grupo pausado (flood)';
   if (floodGuard.pausedUntil(`p:${person}`)) return 'pessoa pausada (flood)';
   if (config.adminsOnly && !(await isGroupAdmin(message))) {
-    await notice(message, `soadm|${jid}|${person}`, 'Neste grupo só os administradores usam o bot.');
+    await notice(message, `soadm|${jid}|${person}`, 'في هذه المجموعة يستخدم البوت المشرفون فقط.');
     return 'só adms neste grupo';
   }
   return undefined;
@@ -1050,7 +1050,7 @@ async function maybeSuggest(message: WAMessage, text: string): Promise<void> {
   const person = personOf(message);
   if (await isAdmin(message) ? groups.silencesOwner(message.key.remoteJid, 'ajuda') : await silenceReason(message, 'ajuda', person)) return;
   const typed = text.trim().split(/\s+/, 1)[0];
-  await notice(message, `sugestao|${person}`, `Não conheço *${typed}*. Quis dizer *${suggestion}*? (*!menu* mostra tudo)`);
+  await notice(message, `sugestao|${person}`, `لا أعرف *${typed}*. هل تقصد *${suggestion}*؟ (*!قائمة* تعرض الكل)`);
 }
 
 /** Auto-figurinha (!auto on): foto, GIF ou vídeo curto mandado no grupo vira figurinha, sem ninguém pedir. Sem avisos. */
@@ -1073,13 +1073,13 @@ async function maybeAutoSticker(message: WAMessage, sentAt: number): Promise<voi
 function errorsText(ref: string | undefined): string {
   if (!ref) return formatErrorList(errorLog.list(10));
   const entry = errorLog.find(ref);
-  return entry ? formatErrorDetail(entry) : `Não achei o erro "${ref}". Mande *!erros* para ver os últimos.`;
+  return entry ? formatErrorDetail(entry) : `لم أجد الخطأ "${ref}". أرسل *!أخطاء* لرؤية الأخيرة.`;
 }
 
 async function handleErrorsCommand(text: string, message: WAMessage, actor: string): Promise<void> {
   if (!(await isAdmin(message))) {
     log.warn(`${actor} tentou !erros`, 'só quem cuida do bot pode');
-    await reply(message, 'Só quem cuida do bot pode usar o *!erros*.');
+    await reply(message, 'مَن يدير البوت وحده يستطيع استخدام *!أخطاء*.');
     return;
   }
   log.info(`${actor} usou !erros`);
@@ -1087,8 +1087,8 @@ async function handleErrorsCommand(text: string, message: WAMessage, actor: stri
 }
 
 // ---------------------------------------------------------------- grupos e privado (painel do dono e dos adms)
-const SAVE_FAILED = '\n(Não consegui gravar no arquivo .env, então isso vale só até o bot reiniciar.)';
-const GREETING = 'Oi! 👋 Eu transformo vídeos em figurinhas, até com som. Mande *!ajuda* para ver como.';
+const SAVE_FAILED = '\n(لم أستطع الكتابة في ملف .env، لذلك يسري هذا حتى يعيد البوت التشغيل فقط.)';
+const GREETING = 'مرحبًا! 👋 أحوّل الفيديو إلى ملصقات، وبالصوت أيضًا. أرسل *!مساعدة* لمعرفة الطريقة.';
 const people = (n: number) => n === 1 ? '1 pessoa' : `${n} pessoas`;
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -1109,7 +1109,7 @@ async function adoptGroups(): Promise<void> {
   try {
     const all = await allGroups();
     groups.adopt(all.map(meta => meta.id));
-    if (all.length) log.info(`${all.length} grupo(s) registrados`, 'todos ativos, como antes · mande !grupos no privado do bot para ver');
+    if (all.length) log.info(`${all.length} grupo(s) registrados`, 'كلها نشطة كما قبل · أرسل !مجموعات في خاص البوت للعرض');
   } catch (error) {
     log.warn('não consegui listar os grupos agora', technicalText(error));
   }
@@ -1123,7 +1123,7 @@ function groupStatus(jid: string, config = groups.get(jid)): string {
 }
 
 function groupFlags(config: GroupConfig): string[] {
-  return [config.adminsOnly ? '👑 só adms' : '', config.auto ? '🤖 auto' : '', config.pack ? `🏷️ ${config.pack}` : ''].filter(Boolean);
+  return [config.adminsOnly ? '👑 للمشرفين فقط' : '', config.auto ? '🤖 auto' : '', config.pack ? `🏷️ ${config.pack}` : ''].filter(Boolean);
 }
 
 /** "!grupos": todos os grupos, numerados, com o estado de cada um. */
@@ -1139,12 +1139,12 @@ async function groupListText(): Promise<string> {
   });
   return [
     `📍 *GRUPOS (${all.length})*`,
-    ...(lines.length ? lines : ['_Ainda não estou em nenhum grupo. Mande *!entrar* com o link de um._']),
+    ...(lines.length ? lines : ['_لست في أي مجموعة بعد. أرسل *!دخول* مع رابط مجموعة._']),
     '',
-    `Grupos novos: *${groups.newGroups}s* · Privado: *${groups.privateChats ? 'ligado' : 'desligado'}*` +
-      ` · Você nos silenciados: *${groups.ownerInSilenced ? 'atendido' : 'calado'}*`,
+    `المجموعات الجديدة: *${groups.newGroups === 'ativo' ? 'نشطة' : 'مكتومة'}* · الخاص: *${groups.privateChats ? 'مفعّل' : 'متوقف'}*` +
+      ` · أنت في المكتومة: *${groups.ownerInSilenced ? 'مُستجاب' : 'صامت'}*`,
     ...(lines.length ? ['*!painel 1* · *!silenciar 1* · *!ativar 1* · *!sair 1*'] : []),
-    '*!entrar <link>* · *!grupos novos silenciados* · *!privado off*',
+    '*!دخول <رابط>* · *!مجموعات جديد مكتوم* · *!خاص إيقاف*',
   ].join('\n');
 }
 
@@ -1160,7 +1160,7 @@ const livePanels = new Map<string, WAMessage['key']>();
 
 async function sendPollMenu(chat: string, name: string, menu: Omit<PollMenu, 'chat' | 'secret' | 'createdAt'>, quoted?: WAMessage): Promise<boolean> {
   // O WhatsApp não entrega enquete com menos de 2 opções (e não avisa): completa com "Fechar".
-  if (menu.options.length < 2) menu = { ...menu, options: [...menu.options, { label: '✖️ Fechar', action: 'fechar' }] };
+  if (menu.options.length < 2) menu = { ...menu, options: [...menu.options, { label: '✖️ إغلاق', action: 'fechar' }] };
   const secret = newPollSecret();
   const sent = await send(chat, { poll: { name: short(name, 255), values: pollValues(menu.options), selectableCount: 1, messageSecret: secret } },
     quoted ? { quoted } : undefined).catch(error => { log.warn('não consegui mandar o painel', technicalText(error)); return undefined; });
@@ -1183,20 +1183,20 @@ async function sendGroupPanel(chat: string, jid: string, options: { who: 'dono' 
   const subject = (await groupMetadata(jid))?.subject || 'grupo';
   const paused = config.state === 'ativo' && !!floodGuard.pausedUntil(`g:${jid}`);
   const choices: PollOption[] = [
-    config.state === 'silenciado' ? { label: '🔊 Ativar o bot aqui', action: 'ativar' }
-      : paused ? { label: '▶️ Tirar a pausa de flood', action: 'ativar' } : { label: '🔇 Silenciar o bot aqui', action: 'silenciar' },
-    config.adminsOnly ? { label: '👥 Liberar para todos', action: 'soadm-off' } : { label: '👑 Só os adms usam', action: 'soadm-on' },
-    config.auto ? { label: '🤖 Desligar a auto-figurinha', action: 'auto-off' } : { label: '🤖 Ligar a auto-figurinha', action: 'auto-on' },
-    ...(config.pack ? [{ label: '🏷️ Voltar ao pacote padrão', action: 'pacote-padrao' }] : []),
-    ...(options.who === 'dono' ? [{ label: '🚪 Sair do grupo', action: 'sair' }] : []),
+    config.state === 'silenciado' ? { label: '🔊 تشغيل البوت هنا', action: 'ativar' }
+      : paused ? { label: '▶️ إزالة إيقاف الإغراق', action: 'ativar' } : { label: '🔇 كتم البوت هنا', action: 'silenciar' },
+    config.adminsOnly ? { label: '👥 السماح للجميع', action: 'soadm-off' } : { label: '👑 المشرفون فقط', action: 'soadm-on' },
+    config.auto ? { label: '🤖 إيقاف الملصق التلقائي', action: 'auto-off' } : { label: '🤖 تشغيل الملصق التلقائي', action: 'auto-on' },
+    ...(config.pack ? [{ label: '🏷️ العودة إلى الحزمة الافتراضية', action: 'pacote-padrao' }] : []),
+    ...(options.who === 'dono' ? [{ label: '🚪 الخروج من المجموعة', action: 'sair' }] : []),
   ];
   const name = [
     ...(options.result ? [options.result, ''] : []),
     `⚙️ PAINEL · ${short(subject, 40)}`,
-    `${groupStatus(jid, config)} · ${config.adminsOnly ? '👑 só adms usam' : '👥 todos usam'}`,
+    `${groupStatus(jid, config)} · ${config.adminsOnly ? '👑 المشرفون فقط' : '👥 الجميع'}`,
     `🤖 auto-figurinha: ${config.auto ? 'ligada' : 'desligada'}`,
-    `🏷️ pacote: ${short(config.pack ?? STICKER_META.packName, 40)}${config.pack ? '' : ' (padrão)'}`,
-    'Toque numa opção:',
+    `🏷️ الحزمة: ${short(config.pack ?? STICKER_META.packName, 40)}${config.pack ? '' : ' (افتراضي)'}`,
+    'اضغط على خيار:',
   ].join('\n');
   return sendPollMenu(chat, name, { kind: 'grupo', target: jid, who: options.who, options: choices }, options.quoted);
 }
@@ -1220,23 +1220,23 @@ async function sendOwnerHub(chat: string, result?: string, quoted?: WAMessage): 
   if (result) await send(chat, { text: result }).catch(error => log.warn('não consegui responder', technicalText(error)));
   const name = [
     `🛠️ PAINEL DO DONO · ${VERSION}`,
-    `${online ? '🟢 online' : '🟡 reconectando'} há ${formatAge(Math.round((Date.now() - stats.since) / 1000))} · ${stats.stickers} figurinha(s), ${stats.failures} erro(s)`,
+    `${online ? '🟢 متصل' : '🟡 يعيد الاتصال'} منذ ${formatAge(Math.round((Date.now() - stats.since) / 1000))} · ${stats.stickers} ملصق، ${stats.failures} خطأ`,
     `📦 fila: ${queue.runningCount} fazendo, ${queue.waitingCount} esperando`,
-    `👥 ${groups.silencedCount ? `${groups.silencedCount} grupo(s) silenciado(s)` : 'grupos ativos'} · novos: ${groups.newGroups}s`,
-    `💬 privado: ${groups.privateChats ? 'ligado' : 'desligado'} · 🔄 atualização: ${autoUpdate ? 'automática' : 'manual'}`,
-    `🤫 você nos silenciados: ${groups.ownerInSilenced ? 'atendido' : 'calado'}`,
+    `👥 ${groups.silencedCount ? `${groups.silencedCount} مجموعة مكتومة` : 'مجموعات نشطة'} · الجديدة: ${groups.newGroups === 'ativo' ? 'نشطة' : 'مكتومة'}`,
+    `💬 الخاص: ${groups.privateChats ? 'مفعّل' : 'متوقف'} · 🔄 التحديث: ${autoUpdate ? 'تلقائي' : 'يدوي'}`,
+    `🤫 أنت في المكتومة: ${groups.ownerInSilenced ? 'مُستجاب' : 'صامت'}`,
   ].join('\n');
   await sendPollMenu(chat, name, {
     kind: 'dono', who: 'dono', options: [
-      { label: '📍 Ver os grupos', action: 'grupos' },
-      { label: '🔄 Procurar atualização', action: 'atualizar' },
-      { label: '⚠️ Últimos erros', action: 'erros' },
-      groups.privateChats ? { label: '💬 Desligar o privado', action: 'privado-off' } : { label: '💬 Ligar o privado', action: 'privado-on' },
-      groups.newGroups === 'ativo' ? { label: '🆕 Grupos novos começam calados', action: 'novos-silenciado' }
-        : { label: '🆕 Grupos novos começam ativos', action: 'novos-ativo' },
-      groups.ownerInSilenced ? { label: '🤫 Calar para mim nos silenciados', action: 'dono-calado' }
-        : { label: '🤫 Me atender nos silenciados', action: 'dono-responde' },
-      { label: '📖 Todos os comandos', action: 'comandos' },
+      { label: '📍 عرض المجموعات', action: 'grupos' },
+      { label: '🔄 البحث عن تحديث', action: 'atualizar' },
+      { label: '⚠️ آخر الأخطاء', action: 'erros' },
+      groups.privateChats ? { label: '💬 إيقاف الخاص', action: 'privado-off' } : { label: '💬 تشغيل الخاص', action: 'privado-on' },
+      groups.newGroups === 'ativo' ? { label: '🆕 المجموعات الجديدة تبدأ مكتومة', action: 'novos-silenciado' }
+        : { label: '🆕 المجموعات الجديدة تبدأ نشطة', action: 'novos-ativo' },
+      groups.ownerInSilenced ? { label: '🤫 اكتم عني في المكتومة', action: 'dono-calado' }
+        : { label: '🤫 استجب لي في المكتومة', action: 'dono-responde' },
+      { label: '📖 كل الأوامر', action: 'comandos' },
     ],
   }, quoted);
 }
@@ -1244,14 +1244,14 @@ async function sendOwnerHub(chat: string, result?: string, quoted?: WAMessage): 
 /** Muda uma configuração do grupo (pela enquete). Devolve a frase do que foi feito. */
 function applyGroupAction(jid: string, action: string): string {
   switch (action) {
-    case 'silenciar': groups.update(jid, { state: 'silenciado' }); return '🔇 Pronto: não respondo mais aqui (continuo no grupo).';
+    case 'silenciar': groups.update(jid, { state: 'silenciado' }); return '🔇 تم: لن أرد هنا بعد الآن (أبقى في المجموعة).';
     case 'ativar': {
       groups.update(jid, { state: 'ativo' });
-      return floodGuard.release(`g:${jid}`) ? '▶️ Pronto: tirei a pausa e voltei a responder.' : '🔊 Pronto: voltei a responder aqui.';
+      return floodGuard.release(`g:${jid}`) ? '▶️ تم: أزلت الإيقاف وعدت للرد.' : '🔊 تم: عدت للرد هنا.';
     }
-    case 'soadm-on': groups.update(jid, { adminsOnly: true }); return '👑 Pronto: só os adms usam o bot aqui.';
-    case 'soadm-off': groups.update(jid, { adminsOnly: false }); return '👥 Pronto: todo mundo pode usar o bot aqui.';
-    case 'auto-on': groups.update(jid, { auto: true }); return '🤖 Pronto: toda foto, GIF ou vídeo de até 15 s vira figurinha.';
+    case 'soadm-on': groups.update(jid, { adminsOnly: true }); return '👑 تم: المشرفون فقط يستخدمون البوت هنا.';
+    case 'soadm-off': groups.update(jid, { adminsOnly: false }); return '👥 تم: الجميع يستطيع استخدام البوت هنا.';
+    case 'auto-on': groups.update(jid, { auto: true }); return '🤖 تم: كل صورة أو GIF أو فيديو حتى 15 ثانية يصبح ملصقًا.';
     case 'auto-off': groups.update(jid, { auto: false }); return '🤖 Pronto: auto-figurinha desligada.';
     case 'pacote-padrao': groups.update(jid, { pack: undefined, publisher: undefined }); return `🏷️ Pronto: pacote voltou a ser ${STICKER_META.packName}.`;
     default: return '';
@@ -1269,13 +1269,13 @@ async function sendPanelPrivately(message: WAMessage, group: string, owner: bool
   const key = message.key;
   const person = personOf(message);
   if (!privatePanelLimiter.hit(person)) {
-    await notice(message, `painel-repetido|${person}`, '📩 Já mandei o painel no seu privado. Confira a conversa comigo.');
+    await notice(message, `painel-repetido|${person}`, '📩 أرسلت اللوحة في خاصك. تحقق من محادثتك معي.');
     return;
   }
   // O privado da pessoa: pelo número, se o WhatsApp mandou; senão pelo @lid. Do próprio número do bot: "conversar comigo mesmo".
   const privateChat = key.fromMe ? jidNormalizedUser(socket.user?.id ?? '') : jidNormalizedUser(key.participantAlt?.endsWith('@s.whatsapp.net') ? key.participantAlt : key.participant ?? '');
   const sent = privateChat && await sendGroupPanel(privateChat, group, { who: owner ? 'dono' : 'adm' });
-  if (sent) await reply(message, '📩 Mandei o painel do grupo no seu privado.');
+  if (sent) await reply(message, '📩 أرسلت لوحة المجموعة في خاصك.');
   else await sendGroupPanel(group, group, { who: 'adm', quoted: message });
 }
 
@@ -1293,7 +1293,7 @@ async function handlePollVote(message: WAMessage): Promise<void> {
   if (!owner && !(menu.who === 'adm' && menu.target && await isGroupAdminIn(menu.target, voter))) return;
   if (result.status === 'expirada') {
     const again = menu.kind === 'dono' || menu.kind === 'lista' ? (menu.kind === 'dono' ? '!dono' : '!grupos') : '!painel';
-    await notice(message, `painel-velho|${menu.chat}`, `Esse painel é antigo. Mande *${again}* de novo para um novo.`);
+    await notice(message, `painel-velho|${menu.chat}`, `هذه اللوحة قديمة. أرسل *${again}* من جديد للحصول على لوحة جديدة.`);
     return;
   }
   if (!owner && !personLimiter.hit(personOf(message))) return;
@@ -1307,7 +1307,7 @@ async function handlePollVote(message: WAMessage): Promise<void> {
       const subject = (await groupMetadata(menu.target))?.subject || 'grupo';
       await sendPollMenu(menu.chat, `🚪 Sair do grupo ${short(subject, 60)}?`, {
         kind: 'sair', target: menu.target, who: 'dono',
-        options: [{ label: '🚪 Sim, sair do grupo', action: 'sair-sim' }, { label: '✖️ Não, cancelar', action: 'cancelar' }],
+        options: [{ label: '🚪 نعم، اخرج من المجموعة', action: 'sair-sim' }, { label: '✖️ لا، إلغاء', action: 'cancelar' }],
       });
       return;
     }
@@ -1317,7 +1317,7 @@ async function handlePollVote(message: WAMessage): Promise<void> {
   if (menu.kind === 'sair' && menu.target) {
     if (option.action !== 'sair-sim') { await say('Certo, continuo no grupo.'); return; }
     const subject = (await groupMetadata(menu.target))?.subject || 'grupo';
-    await say(await leaveGroupNow(menu.target, actor) ? `👋 Saí do grupo *${subject}*.` : `Não consegui sair de *${subject}* agora. Tente de novo em instantes.`);
+    await say(await leaveGroupNow(menu.target, actor) ? `👋 خرجت من المجموعة *${subject}*.` : `لم أستطع الخروج من *${subject}* الآن. حاول بعد قليل.`);
     return;
   }
   if (menu.kind === 'lista' && option.action.startsWith('abrir:')) {
@@ -1333,13 +1333,13 @@ async function handlePollVote(message: WAMessage): Promise<void> {
       case 'privado-on': case 'privado-off': {
         groups.privateChats = option.action === 'privado-on';
         await saveEnvSetting('PRIVATE_CHATS', String(groups.privateChats)).catch(() => {});
-        await sendOwnerHub(menu.chat, groups.privateChats ? '💬 Pronto: privado ligado.' : '💬 Pronto: privado desligado (só grupos).');
+        await sendOwnerHub(menu.chat, groups.privateChats ? '💬 Pronto: privado ligado.' : '💬 تم: الخاص متوقف (المجموعات فقط).');
         return;
       }
       case 'novos-ativo': case 'novos-silenciado': {
         groups.newGroups = option.action === 'novos-ativo' ? 'ativo' : 'silenciado';
         await saveEnvSetting('NEW_GROUPS', `${groups.newGroups}s`).catch(() => {});
-        await sendOwnerHub(menu.chat, `🆕 Pronto: grupos novos começam ${groups.newGroups === 'ativo' ? 'respondendo' : 'calados'}.`);
+        await sendOwnerHub(menu.chat, `🆕 تم: المجموعات الجديدة تبدأ ${groups.newGroups === 'ativo' ? 'مُستجابة' : 'مكتومة'}.`);
         return;
       }
       case 'dono-calado': case 'dono-responde': {
@@ -1360,23 +1360,23 @@ function stickerMetaFor(jid: string | null | undefined): { packName: string; pub
 
 /** Resposta de "!grupos dono calado/responde" (e da opção do !dono). */
 function ownerInSilencedText(on: boolean): string {
-  return on ? '🔊 Pronto: nos grupos silenciados, continuo atendendo *você* (só você).'
-    : '🤫 Pronto: nos grupos silenciados, fico calado para *você* também. *!ativar* e *!painel* continuam funcionando lá.';
+  return on ? '🔊 تم: في المجموعات المكتومة أستمر في خدمة *أنت* فقط.'
+    : '🤫 تم: في المجموعات المكتومة أصبح صامتًا تجاه *أنت* أيضًا. *!تشغيل* و *!لوحة* يعملان هناك.';
 }
 
 /** Comandos só de quem cuida do bot: !entrar, !sair, !grupos, !privado. */
 async function handleOwnerGroupCommand(command: GroupOwnerCommand, text: string, message: WAMessage, actor: string): Promise<void> {
   if (!(await isAdmin(message))) {
     log.warn(`${actor} tentou !${command}`, 'só quem cuida do bot pode');
-    await reply(message, `Só quem cuida do bot pode usar o *!${command}*.`);
+    await reply(message, `مَن يدير البوت وحده يستطيع استخدام *!${command}*.`);
     return;
   }
   const arg = commandArgument(text);
   if (command === 'grupos' && arg?.toLowerCase() === 'dono') {
     const value = parseOwnerInSilenced(text.trim().split(/\s+/)[2]);
     if (value === undefined) {
-      await reply(message, `Nos grupos silenciados, ${groups.ownerInSilenced ? '*atendo você*' : 'fico *calado para você também*'}. ` +
-        'Use *!grupos dono calado* ou *!grupos dono responde*.');
+      await reply(message, `في المجموعات المكتومة ${groups.ownerInSilenced ? '*أخدمك*' : 'أبقى *صامتًا تجاهك أيضًا*'}. ` +
+        'استخدم *!مجموعات المالك صامت* أو *!مجموعات المالك يرد*.');
       return;
     }
     groups.ownerInSilenced = value;
@@ -1388,13 +1388,13 @@ async function handleOwnerGroupCommand(command: GroupOwnerCommand, text: string,
   if (command === 'grupos') {
     const state = arg?.toLowerCase() === 'novos' ? parseGroupState(text.trim().split(/\s+/)[2]) : undefined;
     if (arg?.toLowerCase() === 'novos') {
-      if (!state) { await reply(message, 'Use *!grupos novos ativos* ou *!grupos novos silenciados*.'); return; }
+      if (!state) { await reply(message, 'استخدم *!مجموعات جديد نشط* أو *!مجموعات جديد مكتوم*.'); return; }
       groups.newGroups = state;
       const saved = await saveEnvSetting('NEW_GROUPS', `${state}s`).then(() => true, () => false);
       log.info(`${actor} usou !grupos novos`, `grupos novos: ${state}s`);
       await reply(message, (state === 'ativo'
-        ? '🔊 Pronto: nos grupos em que eu entrar daqui para frente, já começo *respondendo*.'
-        : '🔇 Pronto: nos grupos em que eu entrar daqui para frente, começo *calado*. Para ligar num deles: *!ativar* com o número do *!grupos*.') +
+        ? '🔊 تم: في المجموعات التي أدخلها من الآن أبدأ *مُستجيبًا*.'
+        : '🔇 تم: في المجموعات التي أدخلها من الآن أبدأ *صامتًا*. لتشغيل واحدة منها: *!تشغيل* مع رقمها من *!مجموعات*.') +
         (saved ? '' : SAVE_FAILED));
       return;
     }
@@ -1413,7 +1413,7 @@ async function handleOwnerGroupCommand(command: GroupOwnerCommand, text: string,
     const saved = await saveEnvSetting('PRIVATE_CHATS', String(on)).then(() => true, () => false);
     log.info(`${actor} usou !privado ${on ? 'on' : 'off'}`);
     await reply(message, (on ? '🔊 Pronto: respondo nas *conversas privadas*.'
-      : '🔇 Pronto: não respondo mais em *conversas privadas* (só nos grupos). Quem cuida do bot continua sendo atendido.') +
+      : '🔇 تم: لن أرد في *المحادثات الخاصة* بعد الآن (المجموعات فقط). مَن يدير البوت يبقى مُستجابًا له.') +
       (saved ? '' : SAVE_FAILED));
     return;
   }
@@ -1429,27 +1429,27 @@ async function handleOwnerGroupCommand(command: GroupOwnerCommand, text: string,
 async function joinGroup(text: string, message: WAMessage, actor: string): Promise<void> {
   const quoted = messageText(normalizeMessageContent(normalizeMessageContent(message.message)?.extendedTextMessage?.contextInfo?.quotedMessage));
   const code = parseInviteCode(text) ?? parseInviteCode(quoted);
-  if (!code) { await reply(message, 'Mande *!entrar* com o link do grupo: *!entrar https://chat.whatsapp.com/...*'); return; }
+  if (!code) { await reply(message, 'أرسل *!دخول* مع رابط المجموعة: *!دخول https://chat.whatsapp.com/...*'); return; }
   const info = await socket.groupGetInviteInfo(code).catch(() => undefined);
   if (!info) {
-    log.info(`${actor} usou !entrar`, 'link inválido ou expirado');
-    await reply(message, 'Esse link não funciona: ele pode ter expirado ou sido trocado por um adm. Peça um link novo.');
+    log.info(`${actor} usou !entrar`, 'رابط غير صالح أو منتهي');
+    await reply(message, 'هذا الرابط لا يعمل: ربما انتهت صلاحيته أو غيّره مشرف. اطلب رابطًا جديدًا.');
     return;
   }
   if (groupCache.has(info.id) || (await allGroups().catch(() => [])).some(meta => meta.id === info.id)) {
-    await reply(message, `Já estou no grupo *${info.subject}*. Mande *!grupos* para ver a lista.`);
+    await reply(message, `أنا بالفعل في المجموعة *${info.subject}*. أرسل *!مجموعات* لعرض القائمة.`);
     return;
   }
   let jid: string | undefined;
   try { jid = await socket.groupAcceptInvite(code); }
   catch (error) {
     log.warn(`${actor} usou !entrar`, `não consegui entrar: ${technicalText(error)}`);
-    await reply(message, `Não consegui entrar no grupo *${info.subject}*. O grupo pode estar cheio, ou o link foi trocado.`);
+    await reply(message, `لم أستطع الدخول إلى *${info.subject}*. قد تكون ممتلئة أو تغيّر الرابط.`);
     return;
   }
   if (!jid) {
     log.info(`${actor} usou !entrar`, `pedi para entrar em "${plainName(info.subject)}" (precisa de aprovação)`);
-    await reply(message, `O grupo *${info.subject}* pede aprovação de um adm. Pedi para entrar; quando aprovarem, eu entro.`);
+    await reply(message, `المجموعة *${info.subject}* تطلب موافقة مشرف. طلبت الانضمام، وسأدخل عند الموافقة.`);
     return;
   }
   groups.ensure(jid);
@@ -1457,7 +1457,7 @@ async function joinGroup(text: string, message: WAMessage, actor: string): Promi
   log.ok(`${actor} usou !entrar`, `entrei em "${plainName(info.subject)}" · ${config.state}`);
   if (config.state === 'ativo') await send(jid, { text: GREETING }).catch(() => {});
   await reply(message, `✅ Entrei em *${info.subject}* (${people(info.size ?? info.participants.length)}). ` +
-    (config.state === 'ativo' ? 'Já estou *respondendo* lá.' : 'Estou *calado* lá (grupos novos começam silenciados).'));
+    (config.state === 'ativo' ? 'أنا *أرد* هناك بالفعل.' : 'أنا *صامت* هناك (المجموعات الجديدة تبدأ مكتومة).'));
   // O painel do grupo novo, para já mexer nele daqui.
   if (!isGroupJid(message.key.remoteJid)) await sendGroupPanel(message.key.remoteJid!, jid, { who: 'dono' });
 }
@@ -1470,16 +1470,16 @@ async function leaveGroup(text: string, message: WAMessage, actor: string): Prom
   if (typeof target === 'number') jid = groupListing[target - 1];
   else if (isGroupJid(here)) jid = here;
   if (!jid) {
-    await reply(message, groupListing.length ? `Não achei o grupo ${target ?? ''} na lista. Mande *!grupos* para ver os números.`.replace('  ', ' ')
-      : 'Mande *!grupos* primeiro para ver os números, depois *!sair* com o número do grupo.');
+    await reply(message, groupListing.length ? `لم أجد المجموعة ${target ?? ''} في القائمة. أرسل *!مجموعات* لرؤية الأرقام.`.replace('  ', ' ')
+      : 'أرسل *!مجموعات* أولًا لرؤية الأرقام، ثم *!خروج* مع رقم المجموعة.');
     return;
   }
   const name = (await groupMetadata(jid))?.subject || 'grupo';
   const again = typeof target === 'number' ? `!sair ${target} sim` : '!sair sim';
-  if (!confirmed) { await reply(message, `Vou sair do grupo *${name}*. Para confirmar, mande *${again}*.`); return; }
+  if (!confirmed) { await reply(message, `سأخرج من المجموعة *${name}*. للتأكيد أرسل *${again}*.`); return; }
   if (jid === here) await reply(message, 'Saindo do grupo. Tchau! 👋');
   const left = await leaveGroupNow(jid, actor);
-  if (jid !== here) await reply(message, left ? `👋 Saí do grupo *${name}*.` : `Não consegui sair de *${name}* agora. Tente de novo em instantes.`);
+  if (jid !== here) await reply(message, left ? `👋 خرجت من المجموعة *${name}*.` : `لم أستطع الخروج من *${name}* الآن. حاول بعد قليل.`);
 }
 
 /** Sai do grupo e esquece as escolhas dele. */
@@ -1511,17 +1511,17 @@ async function handleGroupAdminCommand(command: GroupAdminCommand, text: string,
   if (scope !== 'alvo') {
     if (!owner && !(await isGroupAdmin(message))) {
       log.info(`${actor} tentou !${command}`, 'só os adms do grupo podem');
-      await reply(message, `Só os administradores do grupo podem usar o *!${command}*.`);
+      await reply(message, `مشرفو المجموعة فقط يستطيعون استخدام *!${command}*.`);
       return;
     }
     if (scope === 'so-dono') {
-      await reply(message, `Só quem cuida do bot mexe em todos os grupos. Aqui, *!${command}* vale para este grupo.`);
+      await reply(message, `مَن يدير البوت وحده يتحكم في كل المجموعات. هنا *!${command}* يخص هذه المجموعة.`);
       return;
     }
     jids = [here];
     rest = text.trim().split(/\s+/).slice(1).join(' ');
   } else {
-    if (!owner) { await reply(message, `O *!${command}* é para os administradores, dentro do grupo.`); return; }
+    if (!owner) { await reply(message, `*!${command}* للمشرفين داخل المجموعة.`); return; }
     rest = parsed.rest;
     if (parsed.target === 'todos' && (command === 'silenciar' || command === 'ativar')) {
       jids = (await allGroups()).map(meta => meta.id);
@@ -1531,8 +1531,8 @@ async function handleGroupAdminCommand(command: GroupAdminCommand, text: string,
       prefix = String(parsed.target);
     } else {
       await reply(message, groupListing.length
-        ? `Diga o número do grupo, como na lista do *!grupos*: *!${command} 1*.`
-        : `Mande *!grupos* primeiro para ver os números, depois *!${command}* com o número do grupo.`);
+        ? `اذكر رقم المجموعة كما في *!مجموعات*: *!${command} 1*.`
+        : `أرسل *!مجموعات* أولًا لرؤية الأرقام، ثم *!${command}* مع رقم المجموعة.`);
       return;
     }
   }
@@ -1554,40 +1554,40 @@ async function handleGroupAdminCommand(command: GroupAdminCommand, text: string,
       if (state === 'ativo') released = floodGuard.release(`g:${jid}`) || released;
     }
     answer = state === 'ativo'
-      ? `🔊 Pronto: voltei a responder ${where}.${released ? ' (Tirei também a pausa de flood.)' : ''}`
-      : `🔇 Pronto: não respondo mais ${where}. Continuo no grupo, calado. Para voltar: *!ativar${prefix ? ` ${prefix}` : ''}*.` +
-        (owner && !groups.ownerInSilenced ? '\n_Calado para você também. Para eu te atender nos grupos silenciados: *!grupos dono responde*._' : '');
+      ? `🔊 تم: عدت للرد ${where}.${released ? ' (أزلت أيضًا إيقاف الإغراق.)' : ''}`
+      : `🔇 تم: لن أرد بعد الآن ${where}. أبقى في المجموعة صامتًا. للعودة: *!تشغيل${prefix ? ` ${prefix}` : ''}*.` +
+        (owner && !groups.ownerInSilenced ? '\n_صامت تجاهك أيضًا. لتستجيب لك في المجموعات المكتومة: *!مجموعات المالك يرد*._' : '');
   } else if (command === 'soadm' || command === 'auto') {
     const on = parseOnOff(rest.split(/\s+/)[0]);
     const config = groups.get(single!);
     const current = command === 'soadm' ? !!config.adminsOnly : !!config.auto;
     if (on === undefined) {
       answer = command === 'soadm'
-        ? `Só adms: *${current ? 'ligado' : 'desligado'}*. Use *!soadm${prefix ? ` ${prefix}` : ''} on* ou *off*.`
-        : `Auto-figurinha: *${current ? 'ligada' : 'desligada'}*. Use *!auto${prefix ? ` ${prefix}` : ''} on* ou *off*.`;
+        ? `للمشرفين: *${current ? 'مفعّل' : 'متوقف'}*. استخدم *!مشرفين${prefix ? ` ${prefix}` : ''} تشغيل* أو *إيقاف*.`
+        : `الملصق التلقائي: *${current ? 'مفعّل' : 'متوقف'}*. استخدم *!تلقائي${prefix ? ` ${prefix}` : ''} تشغيل* أو *إيقاف*.`;
     } else {
       groups.update(single!, command === 'soadm' ? { adminsOnly: on } : { auto: on });
       answer = command === 'soadm'
-        ? (on ? `👑 Pronto: ${where} só os administradores usam o bot.` : `Pronto: ${where} todo mundo pode usar o bot.`)
-        : (on ? `🤖 Auto-figurinha *ligada* ${where}: toda foto, GIF ou vídeo de até 15 s vira figurinha.`
-          : `Auto-figurinha *desligada* ${where}.`);
+        ? (on ? `👑 تم: ${where} المشرفون فقط يستخدمون البوت.` : `تم: ${where} الجميع يستطيع استخدام البوت.`)
+        : (on ? `🤖 الملصق التلقائي *مفعّل* ${where}: كل صورة أو GIF أو فيديو حتى 15 ثانية يصبح ملصقًا.`
+          : `الملصق التلقائي *متوقف* ${where}.`);
     }
   } else {
     // !pacote Nome | Autor · !pacote padrão
     const value = rest.trim();
     if (!value) {
       const config = groups.get(single!);
-      answer = `Pacote ${where}: *${config.pack ?? STICKER_META.packName}*. Para mudar: *!pacote${prefix ? ` ${prefix}` : ''} Nome | Autor*.`;
-    } else if (/^(padr[aã]o|normal|limpar|reset)$/i.test(value)) {
+      answer = `الحزمة ${where}: *${config.pack ?? STICKER_META.packName}*. للتغيير: *!حزمة${prefix ? ` ${prefix}` : ''} الاسم | المؤلف*.`;
+    } else if (/^(padr[aã]o|normal|limpar|reset|افتراضي)$/i.test(value)) {
       groups.update(single!, { pack: undefined, publisher: undefined });
-      answer = `🏷️ Pronto: as figurinhas ${where} voltam a sair com o nome *${STICKER_META.packName}*.`;
+      answer = `🏷️ تم: ملصقات ${where} تعود باسم *${STICKER_META.packName}*.`;
     } else {
       const [pack = '', ...author] = value.split('|').map(part => part.trim());
       const packName = pack.slice(0, 60), publisher = author.join(' | ').slice(0, 60);
-      if (!packName) { answer = 'Escreva o nome: *!pacote Nome do pacote | Autor* (o autor é opcional).'; }
+      if (!packName) { answer = 'اكتب الاسم: *!حزمة اسم الحزمة | المؤلف* (المؤلف اختياري).'; }
       else {
         groups.update(single!, { pack: packName, publisher: publisher || undefined });
-        answer = `🏷️ Pronto: as figurinhas feitas ${where} saem com o nome *${packName}*${publisher ? ` · ${publisher}` : ''}.`;
+        answer = `🏷️ تم: الملصقات المصنوعة ${where} تخرج باسم *${packName}*${publisher ? ` · ${publisher}` : ''}.`;
       }
     }
   }
@@ -1636,11 +1636,11 @@ async function showPairingCode(current: WASocket): Promise<boolean> {
     const code = await current.requestPairingCode(PAIRING_NUMBER);
     qrShown = true;
     header(VERSION);
-    lines(`${paint.bold('Conecte o WhatsApp do bot pelo código')}\n` +
-      `No celular: Configurações › Aparelhos conectados › Conectar um aparelho\n` +
-      `› ${paint.bold('Conectar com número de telefone')} e digite:\n\n` +
+    lines(`${paint.bold('اربط واتساب البوت بالرمز')}\n` +
+      `على الهاتف: الإعدادات › الأجهزة المرتبطة › ربط جهاز\n` +
+      `› ${paint.bold('الربط برقم الهاتف')} واكتب:\n\n` +
       `      ${paint.bold(`${code.slice(0, 4)}-${code.slice(4)}`)}\n\n` +
-      paint.gray(`Número do bot: ${formatPhone(PAIRING_NUMBER)} (PAIRING_NUMBER no .env). O código vale por poucos minutos;\nse expirar, aparece outro aqui.`) + '\n');
+      paint.gray(`رقم البوت: ${formatPhone(PAIRING_NUMBER)} (PAIRING_NUMBER في .env). الرمز صالح دقائق قليلة؛\nوإذا انتهى يظهر رمز آخر هنا.`) + '\n');
     return true;
   } catch (error) {
     log.warn('não consegui gerar o código de conexão', `${technicalText(error)} · confira o PAIRING_NUMBER no .env; vou mostrar o QR`);
@@ -1668,14 +1668,14 @@ async function localInboxTarget(): Promise<string> {
 async function sendInboxSticker(input: InboxSticker): Promise<InboxResult> {
   let info: ReturnType<typeof inspectWebp>;
   try { info = inspectWebp(input.webp); }
-  catch { throw new InboxError('Não consegui ler essa figurinha (WebP inválido).'); }
+  catch { throw new InboxError('لم أستطع قراءة هذا الملصق (WebP غير صالح).'); }
   if (info.width > 512 || info.height > 512) throw new InboxError('A figurinha passa de 512×512.');
   // Parada grande demais (sem som): comprime de novo. Animada grande demais: recusa (recomprimir estraga a animação).
   if (!info.animated && !input.audio && input.webp.length > MAX_STATIC_BYTES) {
     input = { ...input, webp: (await createStaticSticker(input.webp, 'inteiro')).sticker };
   }
   const limit = input.audio ? MAX_SOUND_BYTES : info.animated ? MAX_ANIMATED_BYTES : MAX_STATIC_BYTES;
-  if (input.webp.length > limit) throw new InboxError(`A figurinha tem ${Math.round(input.webp.length / 1024)} KB; o WhatsApp aceita até ${Math.round(limit / 1024)} KB.`);
+  if (input.webp.length > limit) throw new InboxError(`حجم الملصق ${Math.round(input.webp.length / 1024)} كيلوبايت؛ وواتساب يقبل حتى ${Math.round(limit / 1024)} كيلوبايت.`);
   let emojis: string[] | undefined;
   try { const old = readStickerMetadata(input.webp)?.emojis; if (Array.isArray(old)) emojis = old.filter((e): e is string => typeof e === 'string'); }
   catch { /* sem metadados */ }
@@ -1689,7 +1689,7 @@ async function sendInboxSticker(input: InboxSticker): Promise<InboxResult> {
       // Figurinha parada com som: vira animada com a duração do som (a figurinha com som é sempre animada).
       const visual = info.animated ? sticker : addStickerMetadata(await stillToAnimated(input.webp, durationMs),
         { packName: input.pack ?? STICKER_META.packName, publisher: input.publisher ?? STICKER_META.publisher, emojis });
-      if (visual.length > MAX_SOUND_BYTES) throw new InboxError('A figurinha com som passou de 1 MB.');
+      if (visual.length > MAX_SOUND_BYTES) throw new InboxError('حجم الملصق بالصوت تجاوز 1 ميغابايت.');
       const sent = await retryOnce(async () => { await pacer.wait(); return sendSoundSticker(socket, to, { sticker: visual, audio, durationMs: Math.max(info.durationMs, durationMs) }); }, 'Envio com som');
       soundMemory.remember(sent.id, sent.audio);
       withSound = true;
@@ -1780,15 +1780,15 @@ function startInbox(): void {
 
 /** "entrada" na janela: a página para arrastar arquivos, e o endereço e a senha para extensões e programas. */
 function localInboxText(): string {
-  if (!LOCAL_INBOX) return 'Entrada local desligada. Para ligar: LOCAL_INBOX=true no .env e abra o bot de novo.';
+  if (!LOCAL_INBOX) return 'المدخل المحلي متوقف. لتشغيله: LOCAL_INBOX=true في .env ثم أعد فتح البوت.';
   return [
-    row('Página', `http://localhost:${LOCAL_INBOX_PORT}  (arraste fotos, vídeos e figurinhas)`),
-    row('Endereço', `http://127.0.0.1:${LOCAL_INBOX_PORT}  (para extensões e programas)`),
-    row('Senha', inboxToken),
-    row('Manda para', LOCAL_INBOX_TO ? `o número do LOCAL_INBOX_TO/ADMIN_NUMBERS (${LOCAL_INBOX_TO.slice(0, 4)}…)` : 'o próprio número do bot'),
+    row('الصفحة', `http://localhost:${LOCAL_INBOX_PORT}  (اسحب الصور والفيديو والملصقات)`),
+    row('العنوان', `http://127.0.0.1:${LOCAL_INBOX_PORT}  (للإضافات والبرامج)`),
+    row('كلمة السر', inboxToken),
+    row('يرسل إلى', LOCAL_INBOX_TO ? `رقم LOCAL_INBOX_TO/ADMIN_NUMBERS (${LOCAL_INBOX_TO.slice(0, 4)}…)` : 'رقم البوت نفسه'),
     '',
-    'A página não pede senha (só abre neste computador). Extensões e programas usam o endereço e a senha.',
-    'Não passe a senha para ninguém.',
+    'الصفحة لا تطلب كلمة سر (تفتح على هذا الجهاز فقط). الإضافات والبرامج تستخدم العنوان وكلمة السر.',
+    'لا تعطِ كلمة السر لأحد.',
   ].join('\n');
 }
 
@@ -1799,9 +1799,9 @@ function showQr(qr: string): void {
   // Tela limpa a cada QR novo (ele muda a cada ~20 s): só o cabeçalho, a instrução e o QR.
   qrShown = true;
   header(VERSION);
-  lines(`${paint.bold('Conecte o WhatsApp do bot')}\n` +
-    `No celular: Configurações › Aparelhos conectados › Conectar um aparelho\n` +
-    `e escaneie o QR abaixo ${paint.gray(`(ou abra http://localhost:${QR_PORT})`)}\n`);
+  lines(`${paint.bold('اربط واتساب البوت')}\n` +
+    `على الهاتف: الإعدادات › الأجهزة المرتبطة › ربط جهاز\n` +
+    `ثم امسح رمز QR أدناه ${paint.gray(`(أو افتح http://localhost:${QR_PORT})`)}\n`);
   qrcode.generate(qr, { small: true }, code => lines(code));
 }
 
@@ -1838,13 +1838,13 @@ async function connect(): Promise<void> {
       const status = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
       // Problemas que reabrir não resolve: registra e sai com código 1 (o inicializador não reabre).
       const fatal = status === DisconnectReason.loggedOut
-        ? { code: 'SESSAO-DESCONECTADA', text: `O celular desconectou o bot. Apague a pasta "${AUTH_DIR}" e rode de novo para gerar outro QR.` }
+        ? { code: 'SESSAO-DESCONECTADA', text: `قطع الهاتف اتصال البوت. احذف المجلد "${AUTH_DIR}" وأعد التشغيل لتوليد رمز QR آخر.` }
         : status === DisconnectReason.connectionReplaced
-          ? { code: 'SESSAO-DUPLICADA', text: 'Outra cópia do bot abriu esta mesma sessão. Feche a outra antes de rodar esta.' }
+          ? { code: 'SESSAO-DUPLICADA', text: 'نسخة أخرى من البوت فتحت هذه الجلسة. أغلق الأخرى قبل تشغيل هذه.' }
           : status === DisconnectReason.forbidden
-            ? { code: 'NUMERO-BLOQUEADO', text: 'O WhatsApp recusou a conexão (403). O número pode ter sido bloqueado.' }
+            ? { code: 'NUMERO-BLOQUEADO', text: 'رفض واتساب الاتصال (403). ربما تم حظر الرقم.' }
             : status === CLIENT_TOO_OLD && ++tooOldInARow >= 3
-              ? { code: 'WHATSAPP-VERSAO', text: 'O WhatsApp recusou a versão do bot (405) três vezes. Confira a internet e abra o bot de novo: ele procura atualização ao abrir.' }
+              ? { code: 'WHATSAPP-VERSAO', text: 'رفض واتساب إصدار البوت (405) ثلاث مرات. تحقق من الإنترنت وأعد فتح البوت: يبحث عن تحديث عند الفتح.' }
               : undefined;
       if (fatal) {
         const entry = errorLog.record(lastDisconnect?.error ?? new Error(fatal.text), 'conexão', { status }, { code: fatal.code });
@@ -1904,12 +1904,12 @@ async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   detachPrompt();
-  log.info(queue.size ? 'desligando · terminando o que está em andamento (até 15 s)...' : 'desligando...');
+  log.info(queue.size ? 'إيقاف · إنهاء ما هو قيد التنفيذ (حتى 15 ثانية)...' : 'desligando...');
   clearTimeout(reconnectTimer);
   await Promise.race([queue.idle(), wait(15_000)]);
   socket?.end(undefined);
   soundMemory.flush();
-  log.ok(signal === 'SIGTERM' ? 'bot desligado' : 'bot desligado · até logo!');
+  log.ok(signal === 'SIGTERM' ? 'bot desligado' : 'البوت متوقف · إلى اللقاء!');
   process.exit(0);
 }
 
@@ -1935,10 +1935,10 @@ const VERSION = installedVersion();
 
 /** Aviso no topo quando o inicializador reabriu o bot (depois de atualizar ou de uma queda). */
 function reopenNote(): string | undefined {
-  if (process.env.BOT_REOPENED === 'atualizacao') return paint.cyan('↑ atualizado agora');
+  if (process.env.BOT_REOPENED === 'atualizacao') return paint.cyan('↑ تم التحديث الآن');
   if (process.env.BOT_REOPENED === 'queda') {
     const last = errorLog.list(1)[0];
-    return paint.yellow(`↻ reaberto depois de uma queda${last ? ` · digite erros ${last.ref} para ver o motivo` : ''}`);
+    return paint.yellow(`↻ أُعيد الفتح بعد انقطاع${last ? ` · اكتب erros ${last.ref} لرؤية السبب` : ''}`);
   }
   return undefined;
 }
@@ -1946,10 +1946,10 @@ function reopenNote(): string | undefined {
 header(VERSION, reopenNote());
 const [problems, FFMPEG_VERSION] = await Promise.all([checkTools(), ffmpegVersion()]);
 for (const warning of allowedNumberWarnings(ALLOWED_LIST)) log.warn('ALLOWED_NUMBERS', warning);
-if (!groups.isDefault) log.info('onde respondo', `${groups.summary()} · mande !grupos no privado do bot para ver`);
+if (!groups.isDefault) log.info('onde respondo', `${groups.summary()} · أرسل !مجموعات في خاص البوت للعرض`);
 if (problems.length) {
-  log.fail('o bot não pode começar');
-  lines(`${problems.map(p => `  - ${p}`).join('\n')}\n\n  Instale um FFmpeg completo:\n` +
+  log.fail('لا يمكن تشغيل البوت');
+  lines(`${problems.map(p => `  - ${p}`).join('\n')}\n\n  ثبّت FFmpeg كاملًا:\n` +
     '  Windows: winget install Gyan.FFmpeg · Linux: sudo apt install ffmpeg · macOS: brew install ffmpeg');
   process.exit(1);
 }

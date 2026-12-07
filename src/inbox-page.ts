@@ -3,8 +3,8 @@
  * do computador e o bot manda as figurinhas (com som, quando tem) no WhatsApp de quem cuida dele.
  * Só abre neste computador. A página fala com o próprio servidor (mesma origem), sem senha.
  */
-export const INBOX_PAGE = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Mandar figurinhas</title>
+export const INBOX_PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>إرسال ملصقات</title>
 <style>
   :root{--bg:#f4f4f2;--card:#fff;--text:#1d1d1b;--muted:#6b6b66;--line:#d9d9d4;--accent:#1a7f37;--bad:#b42318}
   @media (prefers-color-scheme:dark){:root{--bg:#111b21;--card:#1f2c33;--text:#e9edef;--muted:#8696a0;--line:#2a3942;--accent:#25d366;--bad:#f97066}}
@@ -21,13 +21,13 @@ export const INBOX_PAGE = `<!doctype html><html lang="pt-BR"><head><meta charset
   .ok{color:var(--accent)} .erro{color:var(--bad)} .estado{font-size:14px;margin-bottom:16px}
   small{color:var(--muted)}
 </style></head><body><main>
-<h1>📲 Mandar figurinhas</h1>
-<p>Arraste arquivos do computador. O bot transforma em figurinha e manda no seu WhatsApp.</p>
-<div class="estado" id="estado">Conferindo o bot…</div>
-<div id="zona" tabindex="0"><b>Solte os arquivos aqui</b>ou clique para escolher<br>
-<small>Foto, GIF, vídeo (até 30 s com som) ou figurinha .webp. Para figurinha com som,<br>solte a .webp junto com o som de mesmo nome (.ogg, .mp3...).</small></div>
+<h1>📲 إرسال ملصقات</h1>
+<p>اسحب ملفات من الحاسوب، ويحوّلها البوت إلى ملصق ويرسلها إلى واتساب الخاص بك.</p>
+<div class="estado" id="estado">جارٍ التحقق من البوت…</div>
+<div id="zona" tabindex="0"><b>أفلت الملفات هنا</b> أو اضغط للاختيار<br>
+<small>صورة أو GIF أو فيديو (حتى 30 ثانية بالصوت) أو ملصق .webp. ولملصق بصوت،<br>أفلت ملف .webp مع ملف الصوت بالاسم نفسه (.ogg، .mp3...).</small></div>
 <input type="file" id="arquivos" multiple hidden accept="image/*,video/*,audio/*,.webp">
-<label><input type="checkbox" id="inteiro"> Imagem inteira (com bordas), em vez de cortar o centro</label>
+<label><input type="checkbox" id="inteiro"> الصورة كاملة (مع الأطراف) بدل قطع الوسط</label>
 <ul id="lista"></ul>
 <script>
 const SOM = /\\.(ogg|opus|mp3|m4a|aac|wav)$/i;
@@ -39,13 +39,13 @@ async function estado() {
   const box = document.getElementById('estado');
   try {
     const s = await fetch('/estado').then(r => r.json());
-    box.innerHTML = s.online ? '<span class="ok">● Bot conectado</span>' : '<span class="erro">● O bot ainda não conectou ao WhatsApp</span>';
-  } catch { box.innerHTML = '<span class="erro">● O bot está fechado</span>'; }
+    box.innerHTML = s.online ? '<span class="ok">● البوت متصل</span>' : '<span class="erro">● البوت لم يتصل بواتساب بعد</span>';
+  } catch { box.innerHTML = '<span class="erro">● البوت مغلق</span>'; }
 }
 
 function linha(nome) {
   const li = document.createElement('li');
-  li.innerHTML = '<span></span><span>na fila…</span>';
+  li.innerHTML = '<span></span><span>في الانتظار…</span>';
   li.firstChild.textContent = nome;
   lista.prepend(li);
   return text => { li.lastChild.textContent = text; li.lastChild.className = text.startsWith('✅') ? 'ok' : text.startsWith('⚠') ? 'erro' : ''; };
@@ -57,12 +57,12 @@ function base64(file) {
 
 async function enviar(trabalho) {
   const mostrar = linha(trabalho.nome);
-  mostrar('fazendo…');
+  mostrar('جارٍ التنفيذ…');
   try {
     const r = await trabalho.fazer();
     const corpo = await r.json().catch(() => ({}));
-    if (!r.ok || !corpo.ok) throw new Error(corpo.erro || 'O bot não respondeu.');
-    mostrar('✅ ' + (corpo.comSom ? 'mandada com som' : 'mandada') + (corpo.aviso ? ' · ' + corpo.aviso : ''));
+    if (!r.ok || !corpo.ok) throw new Error(corpo.erro || 'البوت لم يجب.');
+    mostrar('✅ ' + (corpo.comSom ? 'أُرسل بالصوت' : 'أُرسل') + (corpo.aviso ? ' · ' + corpo.aviso : ''));
   } catch (e) { mostrar('⚠️ ' + e.message); }
 }
 
@@ -84,7 +84,7 @@ function receber(arquivos) {
         method: 'POST', headers: { 'content-type': f.type || 'application/octet-stream', 'x-nome': encodeURIComponent(f.name) }, body: f }) }));
     }
   }
-  for (const s of sons.values()) if (!usados.has(s)) linha(s.name)('⚠️ som sozinho não vira figurinha: solte junto com a .webp de mesmo nome');
+  for (const s of sons.values()) if (!usados.has(s)) linha(s.name)('⚠️ الصوت وحده لا يصبح ملصقًا: أفلته مع ملف .webp بالاسم نفسه');
 }
 
 zona.onclick = () => input.click();

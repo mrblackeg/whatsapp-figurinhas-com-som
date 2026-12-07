@@ -59,7 +59,7 @@ test('privado e resumo', () => {
   assert.equal(groups.isDefault, false);
   groups.adopt([]);
   groups.update(A, { state: 'silenciado' });
-  assert.equal(groups.summary(), '1 grupo(s) silenciado(s) · grupos novos: silenciados · privado: não');
+  assert.equal(groups.summary(), '1 مجموعة مكتومة · المجموعات الجديدة: مكتومة · الخاص: متوقف');
   assert.ok(new GroupSettings(undefined).isDefault);
 });
 
@@ -164,9 +164,9 @@ test('comandos de grupos e ajuda de cada um', () => {
   assert.equal(parseOnOff('talvez'), undefined);
   assert.equal(parseUpdateAction('!atualizar off'), 'desligar');
   assert.equal(parseUpdateAction('!atualizar x'), undefined);
-  assert.ok(ADMIN_HELP_TEXT.includes('!entrar') && ADMIN_HELP_TEXT.includes('!grupos'));
-  assert.ok(GROUP_ADMIN_HELP_TEXT.includes('!soadm') && GROUP_ADMIN_HELP_TEXT.includes('!auto'));
-  assert.ok(!HELP_TEXT.includes('!entrar') && !HELP_TEXT.includes('!soadm'), 'quem não é adm não vê');
+  assert.ok(ADMIN_HELP_TEXT.includes('!دخول') && ADMIN_HELP_TEXT.includes('!مجموعات'));
+  assert.ok(GROUP_ADMIN_HELP_TEXT.includes('!مشرفين') && GROUP_ADMIN_HELP_TEXT.includes('!تلقائي'));
+  assert.ok(!HELP_TEXT.includes('!دخول') && !HELP_TEXT.includes('!مشرفين'), 'quem não é adm não vê');
 });
 
 test('menu curto: cada um vê o que pode usar; tópicos trazem os detalhes', () => {
@@ -174,15 +174,15 @@ test('menu curto: cada um vê o que pode usar; tópicos trazem os detalhes', () 
   const admin = helpText('!menu', { owner: false, groupAdmin: true });
   const owner = helpText('!ajuda', { owner: true, groupAdmin: false });
   assert.ok(user.split('\n').length <= 12, `menu curto (${user.split('\n').length} linhas)`);
-  assert.ok(!user.includes('!painel') && !user.includes('!dono'));
-  assert.ok(admin.includes('!painel') && !admin.includes('!dono'));
-  assert.ok(owner.includes('!painel') && owner.includes('!dono'));
+  assert.ok(!user.includes('!لوحة') && !user.includes('!مالك'));
+  assert.ok(admin.includes('!لوحة') && !admin.includes('!مالك'));
+  assert.ok(owner.includes('!لوحة') && owner.includes('!مالك'));
   assert.ok(helpText('!ajuda trecho', { owner: false, groupAdmin: false }).includes('0:42-1:05'));
-  assert.ok(helpText('!ajuda inteiro', { owner: false, groupAdmin: false }).includes('inteiro'));
+  assert.ok(helpText('!ajuda inteiro', { owner: false, groupAdmin: false }).includes('كامل'));
   assert.ok(helpText('!ajuda link', { owner: false, groupAdmin: false }).includes('TikTok'));
-  assert.ok(helpText('!ajuda renomear', { owner: false, groupAdmin: false }).includes('!roubar'));
+  assert.ok(helpText('!ajuda renomear', { owner: false, groupAdmin: false }).includes('!تسمية'));
   assert.equal(helpText('!ajuda dono', { owner: false, groupAdmin: false }), user, 'comandos do dono só para o dono');
-  assert.ok(helpText('!ajuda dono', { owner: true, groupAdmin: false }).includes('!entrar'));
+  assert.ok(helpText('!ajuda dono', { owner: true, groupAdmin: false }).includes('!دخول'));
   assert.equal(helpText('!ajuda xyz', { owner: false, groupAdmin: false }), user, 'tópico que não existe: o menu');
 });
 
