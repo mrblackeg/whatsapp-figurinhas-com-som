@@ -28,7 +28,8 @@ import { downloadFromLink, LinkError, PLATFORM_NAME, youtubeStart, type FoundLin
 import { FloodGuard, Pacer, RateLimiter } from './limits.js';
 import { PendingStore, slimMessage, type PendingJob } from './pending.js';
 import { FairQueue, TimeoutError, withTimeout, type AddResult, type RefusalReason } from './queue.js';
-import { markConnected, setQr, startQrPage } from './qr-page.js';
+import { clearPairing, markConnected, normalizePairingNumber, setLinkMode, setPairing, setQr, startQrPage,
+  type Pairing } from './qr-page.js';
 import { InboxError, isWebp, loadOrCreateToken, startLocalInbox, type InboxFile, type InboxResult, type InboxSticker } from './local-inbox.js';
 import { forgetWhatsAppVersion, whatsAppVersion } from './wa-version.js';
 import { newPollSecret, PollMenus, pollValues, type PollMenu, type PollOption } from './poll-menu.js';
@@ -1627,26 +1628,65 @@ async function terminalGroupCommand(name: 'grupos' | 'privado', arg: string | un
 
 // ---------------------------------------------------------------- conexão
 
-const pairingAsked = new WeakSet<WASocket>();
-/** Pede ao WhatsApp o código de 8 caracteres para conectar pelo número (uma vez por conexão) e mostra na janela. */
-async function showPairingCode(current: WASocket): Promise<boolean> {
-  if (pairingAsked.has(current)) return true;
-  pairingAsked.add(current);
-  try {
-    const code = await current.requestPairingCode(PAIRING_NUMBER);
-    qrShown = true;
-    header(VERSION);
-    lines(`${paint.bold('اربط واتساب البوت بالرمز')}\n` +
-      `على الهاتف: الإعدادات › الأجهزة المرتبطة › ربط جهاز\n` +
-      `› ${paint.bold('الربط برقم الهاتف')} واكتب:\n\n` +
-      `      ${paint.bold(`${code.slice(0, 4)}-${code.slice(4)}`)}\n\n` +
-      paint.gray(`رقم البوت: ${formatPhone(PAIRING_NUMBER)} (PAIRING_NUMBER في .env). الرمز صالح دقائق قليلة؛\nوإذا انتهى يظهر رمز آخر هنا.`) + '\n');
-    return true;
-  } catch (error) {
-    log.warn('não consegui gerar o código de conexão', `${technicalText(error)} · confira o PAIRING_NUMBER no .env; vou mostrar o QR`);
-    return false;
-  }
+/** How long the page counts the code down before offering a new one (WhatsApp does not tell us its own expiry). */
+const PAIRING_TTL_MS = 3 * 60_000;
+let linkMode: 'qr' | 'phone' = 'qr';
+let pairingNumber: string | undefined;
+/** True once the session in AUTH_DIR is registered: from then on "loggedOut" means the phone unlinked the bot. */
+let sessionRegistered = false;
+
+type PairingWaiter = { promise: Promise<Pairing>; resolve: (pairing: Pairing) => void; reject: (error: Error) => void };
+let pairingWaiter: PairingWaiter | undefined;
+
+/** Waits for the code that `connect(number)` asks WhatsApp for. */
+function startPairingWaiter(): PairingWaiter {
+  let resolve!: (pairing: Pairing) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<Pairing>((res, rej) => { resolve = res; reject = rej; });
+  pairingWaiter = { promise, resolve, reject };
+  return pairingWaiter;
 }
+
+/** Asks WhatsApp for the 8-digit code of this number and hands it to the page. */
+async function requestPairingCode(current: WASocket, number: string): Promise<Pairing> {
+  const code = await current.requestPairingCode(number);
+  const pairing: Pairing = { code, number, expiresAt: Date.now() + PAIRING_TTL_MS };
+  setPairing(pairing);
+  log.info('pairing code issued', `${number.slice(0, 4)}… · the page shows it for ${Math.round(PAIRING_TTL_MS / 1000)}s`);
+  return pairing;
+}
+
+/** Page: "send the code" and "send a new code". A pairing code needs a socket created for that number. */
+async function pairWithNumber(number: string): Promise<Pairing> {
+  const digits = normalizePairingNumber(number);
+  if (!digits) throw new Error('invalid number');
+  linkMode = 'phone';
+  pairingNumber = digits;
+  clearTimeout(reconnectTimer);
+  const waiter = startPairingWaiter();
+  const previous = socket;
+  socket = undefined as unknown as WASocket;
+  try { previous?.end(undefined); } catch { /* already closed */ }
+  await connect(digits);
+  const timeout = new Promise<Pairing>((_, reject) => setTimeout(() => reject(new Error('pairing timeout')), 25_000));
+  return Promise.race([waiter.promise, timeout]);
+}
+
+/** Page: "use the QR code instead". Drops the pairing socket and starts a fresh one. */
+async function switchToQr(): Promise<void> {
+  linkMode = 'qr';
+  pairingNumber = undefined;
+  pairingWaiter = undefined;
+  clearPairing();
+  setLinkMode('qr');
+  clearTimeout(reconnectTimer);
+  const previous = socket;
+  socket = undefined as unknown as WASocket;
+  try { previous?.end(undefined); } catch { /* already closed */ }
+  await connect();
+}
+
+const linkHandlers = { pair: pairWithNumber, useQr: switchToQr };
 
 // ---------------------------------------------------------------- entrada local (figurinha pronta vinda deste computador)
 
@@ -1795,7 +1835,9 @@ function localInboxText(): string {
 /** Mostra o QR de vinculação: na janela e na página local. */
 function showQr(qr: string): void {
   setQr(qr);
-  startQrPage(QR_PORT, { open: process.env.ABRIR_QR === 'true' });
+  startQrPage(QR_PORT, { open: process.env.ABRIR_QR === 'true', handlers: linkHandlers });
+  // Na tela do telefone o QR continua guardado: volta na hora se a pessoa trocar de método.
+  if (linkMode === 'phone') return;
   // Tela limpa a cada QR novo (ele muda a cada ~20 s): só o cabeçalho, a instrução e o QR.
   qrShown = true;
   header(VERSION);
@@ -1805,23 +1847,36 @@ function showQr(qr: string): void {
   qrcode.generate(qr, { small: true }, code => lines(code));
 }
 
-async function connect(): Promise<void> {
+async function connect(pairNumber?: string): Promise<void> {
+  startQrPage(QR_PORT, { open: process.env.ABRIR_QR === 'true', handlers: linkHandlers });
   await mkdir(AUTH_DIR, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  sessionRegistered = !!state.creds.registered;
   const { version, fromWhatsApp } = await whatsAppVersion();
   if (DEBUG) log.debug(`versão do WhatsApp Web ${version.join('.')} (${fromWhatsApp ? 'perguntada ao WhatsApp' : 'reserva: não deu para perguntar'})`);
   const current = makeWASocket({ version, auth: state, logger, markOnlineOnConnect: false, syncFullHistory: false });
   socket = current;
   current.ev.on('creds.update', () => { saveCreds().catch(error => logError('não consegui salvar a sessão do WhatsApp', error, technicalText(error))); });
+  if (pairNumber) {
+    linkMode = 'phone';
+    pairingNumber = pairNumber;
+    void requestPairingCode(current, pairNumber).then(pairing => {
+      pairingWaiter?.resolve(pairing);
+      pairingWaiter = undefined;
+    }).catch(error => {
+      log.warn('pairing code failed', technicalText(error));
+      pairingWaiter?.reject(error instanceof Error ? error : new Error(String(error)));
+      pairingWaiter = undefined;
+      if (socket === current) { linkMode = 'qr'; setLinkMode('qr'); }
+    });
+  }
   current.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
-    if (qr) {
-      if (PAIRING_NUMBER) void showPairingCode(current).then(shown => { if (!shown && socket === current) showQr(qr); });
-      else showQr(qr);
-    }
+    if (qr) showQr(qr);
     if (connection === 'open') {
       reconnectAttempt = 0;
       tooOldInARow = 0;
       markConnected();
+      sessionRegistered = true;
       online = true;
       if (connectedOnce) log.ok('conectado de novo');
       else {
@@ -1837,7 +1892,12 @@ async function connect(): Promise<void> {
     if (connection === 'close' && !stopping && socket === current) {
       const status = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
       // Problemas que reabrir não resolve: registra e sai com código 1 (o inicializador não reabre).
-      const fatal = status === DisconnectReason.loggedOut
+      // Sem sessão registrada, "loggedOut" é o WhatsApp recusando o número digitado: o bot continua vivo
+      // e gera um QR novo, para a página mostrar o erro e deixar a pessoa tentar de novo.
+      const rejectedLink = status === DisconnectReason.loggedOut && !sessionRegistered;
+      const fatal = rejectedLink
+        ? undefined
+        : status === DisconnectReason.loggedOut
         ? { code: 'SESSAO-DESCONECTADA', text: `قطع الهاتف اتصال البوت. احذف المجلد "${AUTH_DIR}" وأعد التشغيل لتوليد رمز QR آخر.` }
         : status === DisconnectReason.connectionReplaced
           ? { code: 'SESSAO-DUPLICADA', text: 'نسخة أخرى من البوت فتحت هذه الجلسة. أغلق الأخرى قبل تشغيل هذه.' }
@@ -1851,6 +1911,11 @@ async function connect(): Promise<void> {
         detachPrompt();
         logError(fatal.text, undefined, `erro ${fatal.code} · ref ${entry.ref}`);
         process.exit(1);
+      }
+      if (rejectedLink) {
+        pairingNumber = undefined;
+        clearPairing();
+        log.warn('whatsapp refused the number', 'the page keeps the error and a fresh QR is generated');
       }
       // Versão velha: pergunta a atual de novo antes de reconectar.
       if (status === CLIENT_TOO_OLD) forgetWhatsAppVersion();
@@ -1960,4 +2025,4 @@ installSoundStickerDecoder();
 savedJobs = pending.load();
 for (const job of savedJobs) handled.add(job.id); // se o WhatsApp entregar a mesma mensagem de novo, não faz duas vezes
 await updateAtStartup();
-await connect();
+await connect(PAIRING_NUMBER || undefined);
