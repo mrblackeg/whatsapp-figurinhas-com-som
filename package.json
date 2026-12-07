@@ -6,13 +6,13 @@
   "description": "Bot de WhatsApp que transforma vídeos em figurinhas animadas com som (WhatsApp sound sticker bot).",
   "license": "MIT",
   "author": "Gabriel Fonseca Silva",
-  "homepage": "https://github.com/coelhobugado/whatsapp-figurinhas-com-som#readme",
+  "homepage": "https://github.com/mrblackeg/whatsapp-figurinhas-com-som#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/coelhobugado/whatsapp-figurinhas-com-som.git"
+    "url": "git+https://github.com/mrblackeg/whatsapp-figurinhas-com-som.git"
   },
   "bugs": {
-    "url": "https://github.com/coelhobugado/whatsapp-figurinhas-com-som/issues"
+    "url": "https://github.com/mrblackeg/whatsapp-figurinhas-com-som/issues"
   },
   "engines": {
     "node": ">=22.12"

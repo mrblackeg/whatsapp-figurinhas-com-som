@@ -1,517 +1,203 @@
-<p align="center">
-  <a href="#instalação"><img src="docs/banner.svg" alt="Figurinhas com som: bot de WhatsApp que transforma vídeo em figurinha animada com áudio" width="100%"></a>
-</p>
+# ملصقات صوتية لواتساب 🔊
 
-<h1 align="center">Figurinhas com som para WhatsApp 🔊</h1>
+**بوت واتساب يحوّل الفيديو إلى ملصق متحرك يعمل مع الصوت.**
 
-<p align="center">
-  <b>Bot de WhatsApp que transforma qualquer vídeo em figurinha animada com som.</b><br>
-  Até de um <b>link do YouTube, TikTok, Instagram ou X</b>, começando no <b>segundo exato</b> que você quiser.<br>
-  <i>WhatsApp sound sticker bot: turn any video (or YouTube/TikTok/Instagram/X link) into an animated sticker with audio. <a href="#english">English below</a>.</i>
-</p>
-
-<p align="center">
-  <a href="https://github.com/coelhobugado/whatsapp-figurinhas-com-som/releases/latest/download/whatsapp-figurinhas-com-som.zip"><b>⬇️ Baixar o bot (ZIP)</b></a> ·
-  <a href="#instalação">Como instalar</a> ·
-  <a href="#termux-android">Termux (Android)</a> ·
-  <a href="https://github.com/coelhobugado/whatsapp-figurinhas-com-som/discussions">Dúvidas</a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/coelhobugado/whatsapp-figurinhas-com-som/actions/workflows/test.yml"><img src="https://github.com/coelhobugado/whatsapp-figurinhas-com-som/actions/workflows/test.yml/badge.svg" alt="testes"></a>
-  <a href="https://github.com/coelhobugado/whatsapp-figurinhas-com-som/releases/latest"><img src="https://img.shields.io/github/v/release/coelhobugado/whatsapp-figurinhas-com-som?label=vers%C3%A3o" alt="versão"></a>
-  <a href="https://github.com/coelhobugado/whatsapp-figurinhas-com-som/releases"><img src="https://img.shields.io/github/downloads/coelhobugado/whatsapp-figurinhas-com-som/total?label=downloads" alt="downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-green" alt="Licença MIT"></a>
-  <img src="https://img.shields.io/badge/node-%E2%89%A522.12-339933?logo=node.js&logoColor=white" alt="Node.js 22.12+">
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/FFmpeg-007808?logo=ffmpeg&logoColor=white" alt="FFmpeg">
-</p>
-
----
-
-<p align="center">
-  <img src="docs/exemplo-lhama.webp" alt="Figurinha animada de uma lhama, gerada pelo bot a partir do curta Caminandes" width="256"><br>
-  <sub>Figurinha de verdade, gerada pelo bot em 3,6 s com <code>!som 1:10-1:14</code>. 🔊 <a href="https://github.com/coelhobugado/whatsapp-figurinhas-com-som/raw/main/docs/exemplo-lhama.mp4"><b>Baixe o vídeo com som</b></a> (165 KB; o GitHub não toca som em imagens).<br>
-  Cena do curta <a href="https://studio.blender.org/projects/caminandes/">Caminandes: Llama Drama</a> © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</sub>
-</p>
-
-## O que é
-
-Mande um vídeo, ou só o link dele, com `!som`, e receba de volta uma **figurinha animada que toca o áudio**:
+ترسل فيديو، أو رابط فيديو، ومعَه الأمر `!som`، فيعيد إليك البوت ملصقًا بحجم 512×512 بصيغة WebP متحركة، ومعه ملف صوت Ogg/Opus، ويُرسلان معًا في رسالة ملصق واحدة تنطق عند عرضها.
 
 ```
-você:  !som 0:42 https://youtube.com/watch?v=…
-bot:   ⏳ … 🔊  [figurinha animada do trecho 0:42–0:52, com som]
+أنت:   !som 0:42 https://youtube.com/watch?v=…
+البوت: ⏳ … 🔊  [ملصق متحرك من الثانية 0:42 حتى 0:52، مع الصوت]
 ```
 
-O bot roda no seu computador ou servidor, conectado a um número de WhatsApp como um "aparelho conectado". Qualquer pessoa (ou só quem você liberar) manda o vídeo ou o link para esse número e recebe a figurinha com áudio de volta, no privado ou em grupos.
+يعمل البوت على حاسوبك أو خادمك، ويتصل برقم واتساب كـ«جهاز مرتبط». أي شخص يرسل فيديو أو رابطًا إلى رقم البوت — أو فقط الأرقام التي تسمح لها — يستلم الملصق الصوتي، في المحادثات الخاصة أو في المجموعات.
 
-> **E o WhatsApp oficial?** Em novembro de 2026 o WhatsApp começou a liberar, aos poucos e para poucas pessoas, a criação de figurinhas com som a partir de um vídeo da galeria. O bot funciona para **todo mundo, já**, e faz o que o app não faz: figurinha direto de **link** (sem baixar o vídeo), escolha do **trecho exato** de vídeos longos e uso **em grupo**, sem ninguém sair da conversa.
+> **ما علاقة هذا بواتساب الرسمي؟** بدأ واتساب في نوفمبر 2026 بإتاحة إنشاء ملصق صوتي من فيديو في المعرض، لكن ذلك ما زال متاحًا لعدد محدود من المستخدمين. هذا البوت يعمل الآن للجميع، ويفعل ما لا يفعله التطبيق: ملصق من رابط مباشرة، واختيار المقطع بالثانية، واستخدام داخل المجموعات.
 
-## Recursos
+<p align="center">
+  <img src="docs/exemplo-lhama.webp" alt="ملصق متحرك لحيوان اللاما أنشأه البوت" width="256"><br>
+  <sub>ملصق حقيقي أنشأه البوت في 3.6 ثانية من مقطع مدته 4 ثوانٍ.<br>
+  المشهد من فيلم <a href="https://studio.blender.org/projects/caminandes/">Caminandes: Llama Drama</a> © Blender Foundation، برخصة <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</sub>
+</p>
 
-- 🔊 **Figurinha com som**: a partir de vídeo de celular, GIF ou vídeo mandado como documento.
-- 🔗 **Direto do link**: YouTube, TikTok, Instagram ou X (Twitter), sem baixar nada no celular.
-- ⏱️ **Trecho exato**: `!som 0:42` ou `!som 0:42-0:47`, até de vídeos de horas (só o pedaço é baixado). Link do YouTube com tempo (`?t=42`) já começa no ponto certo.
-- 🖱️ **Instalação de 1 clique** no Windows: instala o que falta e abre o QR no navegador.
-- 📱 **Roda no celular**: funciona no [Termux](#termux-android) (Android), conectando por código, sem precisar de computador nem de QR.
-- 🔄 **Atualiza sozinho**: confere a cada 6 horas se saiu [versão nova](https://github.com/coelhobugado/whatsapp-figurinhas-com-som/releases), instala e reabre. Dá para desligar digitando `atualizar off` na janela do bot (ou `!atualizar off` pelo WhatsApp, para quem cuida do bot).
-- ⚡ **Rápido**: ~3–8 s por figurinha, mesmo com vídeo 1080p pesado ([veja como](#como-ficou-rápido)).
-- 🖼️ **Sem bordas pretas**: preenche o quadrado 512×512 cortando o centro, ou `inteiro` para manter a imagem toda com fundo transparente.
-- 🏷️ **Nome do pacote personalizado** ("Criada por …") gravado na figurinha.
-- 🛟 **Nunca deixa ninguém sem resposta**: se o som falhar, manda a versão sem som e explica o motivo. Todo erro volta numa frase curta com um código (ex.: `erro REDE · ref a1b2c3`) que quem cuida do bot consulta com `!erros`.
-- 🧵 **Fila justa para grupos**: faz várias figurinhas ao mesmo tempo, reveza entre as conversas (um grupo agitado não trava o privado de ninguém) e mostra a espera com a reação 🕒, sem mensagens de "você é o 3º".
-- 👥 **Painel de grupos**: quem cuida do bot põe o bot num grupo pelo link (`!entrar`), vê todos os grupos numa lista e silencia, ativa ou sai de qualquer um pelo privado do bot. Os adms de cada grupo têm o próprio painel: silenciar, "só adms", **auto-figurinha** e nome do pacote do grupo. Veja [Grupos e privado](#grupos-e-privado).
-- 🛡️ **Anti-flood**: limite de pedidos por pessoa e por grupo, e ritmo seguro de envio para o número não ser bloqueado.
-- ♻️ **Aguenta quedas**: se a internet cair, reconecta sozinho e responde o que chegou enquanto estava fora (até 3 h). Se o bot cair, reabre sozinho e retoma os pedidos que ficaram pela metade.
-- 🔒 **Privado**: a conversão é local, com FFmpeg, e os vídeos não passam por serviços de conversão. Links são baixados da própria plataforma (no TikTok, uma das fontes de reserva usa o site SSSTik).
-- 💻 **Do computador para o WhatsApp**: arraste fotos, GIFs e vídeos numa página do próprio computador e as figurinhas (com som) chegam no seu WhatsApp ([veja como](#mandar-figurinhas-do-computador)).
-- 🙂 Também faz figurinhas comuns (sem som) de foto, vídeo e GIF.
+## ما الذي يفعله
 
-## Comandos
+- **ملصق صوتي من فيديو**: فيديو من الهاتف، أو صورة GIF، أو فيديو مُرسل كملف.
+- **ملصق من رابط**: يوتيوب، تيك توك، إنستغرام، أو X (تويتر)، دون تنزيل الفيديو على الهاتف.
+- **مقطع محدد بالثانية**: `!som 0:42` أو `!som 0:42-0:47`، ويعمل مع فيديوهات طويلة لأن الجزء المطلوب فقط هو ما يُنزَّل. ورابط يوتيوب الذي فيه وقت البداية (`?t=42`) يبدأ من ذلك الوقت تلقائيًا.
+- **قراءة الملصقات الصوتية الواردة**: عندما يستلم البوت ملصقًا صوتيًا يفكّ ترميزه ويحفظ مفتاح صوته، حتى يبقى الصوت موجودًا عند تحويله بأمر `!video` أو إعادة تسميته بأمر `!roubar`.
+- **ملصقات عادية أيضًا**: صورة أو فيديو أو GIF إلى ملصق ثابت أو متحرك بدون صوت.
+- **مربع كامل بدون حدود سوداء**: يملأ المربع 512×512 بقصّ الوسط، أو `inteiro` للاحتفاظ بالصورة كاملة مع خلفية شفافة.
+- **اسم حزمة خاص**: الاسم الذي يظهر عند الضغط على الملصق، مع اسم المؤلف اختياريًا.
+- **قائمة انتظار عادلة**: يعمل على أكثر من ملصق في الوقت نفسه، ويتناوب بين المحادثات، ويُظهر الانتظار بتفاعل 🕒 ثم ⏳.
+- **لوحة تحكم للمجموعات**: المالك يُدخل البوت إلى مجموعة برابط، ويعرض كل المجموعات، ويكتم أو يُنشّط أو يخرج من أي منها من المحادثة الخاصة. ولكل مجموعة لوحة خاصة بمشرفيها.
+- **حماية من الإغراق**: حد للطلبات لكل شخص ولكل مجموعة، وسرعة إرسال آمنة، حتى لا يُحظر الرقم.
+- **يتعافى من الانقطاع**: يعيد الاتصال وحده، ويجيب عن الطلبات التي وصلت أثناء انقطاع الإنترنت (حتى 3 ساعات)، ويُكمل الطلبات النصف مكتملة بعد إعادة التشغيل.
+- **التحويل يجري محليًا**: بمكتبة FFmpeg، دون إرسال الفيديوهات إلى خدمة تحويل خارجية.
 
-| Comando | O que faz |
+## المتطلبات
+
+| المتطلب | التفصيل |
 |---|---|
-| `!som` (ou `!fs`) | Figurinha animada **com som**, do vídeo inteiro (até 30 s). Mande o vídeo com essa legenda ou responda a um vídeo com `!som`. |
-| `!som <link>` | O mesmo, a partir de um link de **YouTube, TikTok, Instagram ou X**. |
-| `!som 0:42 <link>` | Começa no **0:42** e usa 10 s. `!som 0:42-1:05` usa só esse pedaço, de **até 30 s**. Também vale com vídeo enviado. |
-| `!fig` (ou `!f`, `!s`) | Figurinha comum, sem som, de foto, vídeo, GIF ou link (aceita o trecho também). |
-| `!video` (ou `!mp4`, `!v`) | **Responda a uma figurinha** com `!video` e ela vira vídeo: com o som, se for figurinha com som (a animação repete até o som acabar); animada sem som vira GIF; de imagem vira vídeo parado de 5 s. |
-| `!foto` (ou `!img`) | Responda a uma figurinha com `!foto` e ela vira foto (da animada, o primeiro quadro). |
-| `!roubar Pacote \| Autor` (ou `!renomear`) | Responda a uma figurinha e ela volta com **o seu nome de pacote** (e autor, opcional). Figurinha com som continua com som. Usou errado? O bot explica como faz. |
-| `!menu` (ou `!ajuda`) | Menu curto com os comandos. Os detalhes ficam em tópicos: `!ajuda link`, `!ajuda trecho`, `!ajuda video`, `!ajuda limites`. Digitou errado (`!fgi`)? O bot pergunta "Quis dizer !fig?". |
-| `!atualizar` | **Só para quem cuida do bot** (não aparece para os outros). Confere se há versão nova e instala agora. `!atualizar off` / `on` desliga ou liga a [atualização automática](#atualização-automática). |
-| `!painel`, `!silenciar`, `!ativar`, `!soadm`, `!auto`, `!pacote` | **Para os adms do grupo** (e quem cuida do bot): como o bot está no grupo, calar ou religar, só adms usam, auto-figurinha, nome do pacote. Veja [Grupos e privado](#grupos-e-privado). |
-| `!entrar`, `!grupos`, `!sair`, `!privado` | **Só para quem cuida do bot**: entrar num grupo pelo link, ver todos os grupos numerados e mexer em qualquer um (`!silenciar 3`, `!sair 3`), ligar ou desligar as conversas privadas. |
+| Node.js | الإصدار 22.12 أو أحدث |
+| FFmpeg و ffprobe | مثبّتان وفي مسار PATH، مع المرمّزات `libwebp_anim` و `libwebp` و `libopus` و `libx264`. البوت يتحقق منها عند الإقلاع ويرفض العمل إن كانت ناقصة. |
+| رقم واتساب | رقم مخصص للبوت، والأفضل أن يكون رقمًا ثانيًا غير رقمك الشخصي. |
+| yt-dlp | اختياري لكنه مطلوب عمليًا لروابط إنستغرام، ويُستخدم كبديل احتياطي ليوتيوب. |
 
-- Formatos de tempo aceitos: `42`, `42s`, `0:42`, `1:02:03`. No YouTube, o link de "Compartilhar › Começar em" (`?t=42`) já define o início.
-- Também dá para **responder** a uma mensagem que tenha o link ou o vídeo com o comando.
-- `!som inteiro` / `!fig inteiro`: mantém a imagem toda (bordas transparentes) em vez de cortar.
-- Reações do bot: 🕒 na fila · ⏳ processando · 🔊 saiu com som · ✅ saiu sem som · ❌ erro.
-- Limites: figurinha **com som de até 30 segundos**. Vídeo enviado com `!som` sai inteiro (até 30 s); de link, sem dizer o fim do trecho, saem 10 s. Sem som, até 10 segundos; vídeo enviado de até **16 MB** (por link, vídeos maiores funcionam: só o trecho é baixado).
-
-## Instalação
-
-### Jeito fácil (1 clique)
-
-**Windows**
-
-1. **[Baixe o ZIP da versão mais nova](https://github.com/coelhobugado/whatsapp-figurinhas-com-som/releases/latest/download/whatsapp-figurinhas-com-som.zip)** e extraia a pasta.
-2. Dê dois cliques em **`INICIAR-WINDOWS.bat`**.
-   - Se o Windows avisar "O Windows protegeu o computador", clique em **Mais informações › Executar assim mesmo**.
-3. Ele instala sozinho o que faltar (Node.js e FFmpeg, pelo `winget`; se o Windows não tiver o winget, baixa dos sites oficiais sem pedir administrador), pergunta o nome que vai aparecer nas figurinhas e liga o bot.
-4. O navegador abre com um **QR code**. No celular do bot: **WhatsApp › Configurações › Aparelhos conectados › Conectar um aparelho** e escaneie.
-
-Nas próximas vezes, é só dar dois cliques no mesmo arquivo. Para desligar, feche a janela preta.
-
-**macOS / Linux**
-
-[Baixe o ZIP](https://github.com/coelhobugado/whatsapp-figurinhas-com-som/releases/latest/download/whatsapp-figurinhas-com-som.zip) (ou `git clone`), abra o Terminal na pasta e rode:
+أوامر التثبيت على الأنظمة الشائعة:
 
 ```bash
-bash iniciar-mac-linux.sh
+# Ubuntu / Debian
+sudo apt install ffmpeg
+
+# macOS
+brew install ffmpeg
+
+# Windows (PowerShell)
+winget install Gyan.FFmpeg
 ```
 
-Ele confere Node.js e FFmpeg (instala pelo Homebrew ou `apt` quando dá), instala as dependências, cria o `.env` e liga o bot.
-
-<a id="termux-android"></a>
-
-**Termux (Android, sem computador)**
-
-1. Instale o **Termux** pelo [F-Droid](https://f-droid.org/packages/com.termux/) ou pelo [GitHub](https://github.com/termux/termux-app/releases) (a versão da Play Store é antiga e não funciona).
-2. Abra o Termux e cole:
-
-   ```bash
-   pkg update -y && pkg install -y git
-   git clone https://github.com/coelhobugado/whatsapp-figurinhas-com-som.git
-   cd whatsapp-figurinhas-com-som && bash iniciar-termux.sh
-   ```
-
-3. Ele instala o Node.js e o FFmpeg, pergunta o **número do bot** e mostra um **código de 8 caracteres**.
-4. No WhatsApp: **Configurações › Aparelhos conectados › Conectar um aparelho › Conectar com número de telefone** e digite o código. (Escanear QR não serve aqui: não dá para apontar a câmera para a própria tela.)
-
-Nas próximas vezes: `cd whatsapp-figurinhas-com-som && bash iniciar-termux.sh`. Deixe o Termux aberto em segundo plano; o script já pede ao Android para não pausá-lo com a tela apagada (`termux-wake-lock`). No celular o bot faz uma figurinha por vez e cada uma leva mais tempo que num computador (10–20 s).
-
-> Se o bot usa o **seu próprio número**, teste o som mandando a figurinha para outra pessoa ou grupo e ouvindo em **outro aparelho**. Há um relato em aberto ([#6](https://github.com/coelhobugado/whatsapp-figurinhas-com-som/issues/6)) de som que não toca no Termux; se acontecer com você, conte lá o resultado desse teste.
-
-### Jeito manual (para desenvolvedores)
-
-**Requisitos**
-
-- [Node.js](https://nodejs.org) 22.12 ou mais novo
-- [FFmpeg](https://ffmpeg.org) e ffprobe no PATH, com `libwebp`, `libopus` e `libx264` (o bot confere ao iniciar):
-  - **Windows**: `winget install Gyan.FFmpeg` (ou o build "full" do [gyan.dev](https://www.gyan.dev/ffmpeg/builds/))
-  - **Linux**: `sudo apt install ffmpeg`
-  - **macOS**: `brew install ffmpeg`
-- Um número de WhatsApp para o bot (de preferência separado do seu).
-
-**Rodando**
+## التثبيت
 
 ```bash
-git clone https://github.com/coelhobugado/whatsapp-figurinhas-com-som.git
+git clone https://github.com/mrblackeg/whatsapp-figurinhas-com-som.git
 cd whatsapp-figurinhas-com-som
 npm install
-cp .env.example .env      # no Windows: copy .env.example .env
+cp .env.example .env      # على ويندوز: copy .env.example .env
 npm start
 ```
 
-Na primeira vez aparece um **QR** no terminal e também como imagem em **http://localhost:3999**. No celular do bot: **Configurações › Aparelhos conectados › Conectar um aparelho** e escaneie. A sessão fica salva em `sessao/`; nas próximas vezes o bot conecta sozinho.
+بعد التشغيل تظهر رسالة تطلب ربط الرقم، ويُعرض رمز QR في نافذة الطرفية وأيضًا كصفحة محلية على `http://localhost:3999`.
 
-Pronto: mande um vídeo com a legenda `!som` para o número do bot.
+في المستودع أيضًا ملفات تشغيل بنقرة واحدة لنظامي ويندوز (`INICIAR-WINDOWS.bat`) وماك ولينكس (`iniciar-mac-linux.sh`) وأندرويد عبر Termux (`iniciar-termux.sh`)، لكن نصوصها ورسائلها بالبرتغالية.
 
-## Atualização automática
+## ربط رقم واتساب
 
-O bot só se atualiza para **versões publicadas** na [página de versões](https://github.com/coelhobugado/whatsapp-figurinhas-com-som/releases), nunca para um commit qualquer: o que chega até você passou pelos testes e foi lançado de propósito.
+**بالرمز (QR):** افتح واتساب في هاتف البوت، ثم **الإعدادات › الأجهزة المرتبطة › ربط جهاز**، وامسح الرمز الظاهر في الطرفية أو في الصفحة المحلية.
 
-Toda vez que você abre o bot, antes de conectar no WhatsApp, ele confere se saiu versão nova no GitHub. Se saiu, instala, reabre sozinho e já começa na versão nova. Depois, com ele ligado, confere de novo a cada 6 horas: se sair versão nova, termina os pedidos em andamento, instala e reabre. Quando as dependências mudam, ele roda o `npm ci` sozinho. Tudo aparece na mesma janela do cmd/terminal:
+**برمز الاقتران (8 خانات):** مفيد عندما يكون البوت على الهاتف نفسه ولا يمكن مسح الشاشة. ضع رقم البوت في المتغير `PAIRING_NUMBER` داخل ملف `.env`، ثم امسح مجلد `sessao/` وأعد التشغيل، فيظهر رمز تكتبه في واتساب بعد اختيار **ربط برقم الهاتف**.
 
-```
-Conferindo se há versão nova do bot...
-Versão nova encontrada (v0.1.0 → v0.2.0). Terminando os pedidos em andamento...
-Bot atualizado para v0.2.0.
-Reabrindo o bot com a versão nova...
-Conferindo se há versão nova do bot...
-O bot já está na versão mais nova (v0.2.0).
-Bot conectado.
-``` A sessão do WhatsApp (`sessao/`) e o `.env` nunca são tocados.
+تُحفظ الجلسة في المجلد `sessao/`، وبعدها يتصل البوت وحده دون رمز. هذا المجلد يعادل تسجيل الدخول إلى الحساب، فلا تشاركه ولا ترفعه إلى GitHub أبدًا (هو مُستثنى في `.gitignore`).
 
-- **Baixou pelo ZIP**: ele baixa o pacote da versão nova (o `.tar.gz` anexado à release) e copia por cima. Se você mudou arquivos do código, desligue a atualização, senão as mudanças são substituídas.
-- **Baixou com `git clone`**: ele avança até a tag da versão mais nova (`git merge --ff-only`). Commits do `main` que ainda não viraram versão ficam de fora. Se você mudou arquivos do projeto ou tem commits que não estão no GitHub, ele não mexe em nada e só avisa no terminal.
+## الأوامر
 
-Dá para controlar de dois jeitos:
+> أسماء الأوامر وردود البوت في هذه النسخة ما زالت بالبرتغالية. تعريبها قيد الإعداد، وستُضاف لكل أمر مرادف عربي.
 
-- **Na janela do bot** (o cmd/terminal onde ele está rodando): digite o comando e aperte Enter.
-- **Pelo WhatsApp**, só quem cuida do bot: o **próprio número do bot** (mandando no "conversar comigo mesmo" do celular do bot) e os números em `ADMIN_NUMBERS`. Para os outros usuários o comando não funciona e nem aparece no `!ajuda`.
-
-| Na janela do bot | No WhatsApp | O que faz |
-|---|---|---|
-| `atualizar` | `!atualizar` | Confere e instala agora, mesmo com a automática desligada. |
-| `atualizar off` | `!atualizar off` | Desliga a atualização automática (grava `AUTO_UPDATE=false` no `.env`). |
-| `atualizar on` | `!atualizar on` | Liga de novo. |
-
-Com a automática desligada, o bot continua conferindo e só **avisa na janela** quando sai versão nova ("digite atualizar aqui e aperte Enter").
-
-> Quem instalou antes desta função precisa atualizar à mão **uma vez** (baixar o ZIP de novo, mantendo `sessao/` e `.env`, ou `git pull`). Depois disso ele se atualiza sozinho.
-
-## A janela do bot
-
-Ao abrir (e depois de cada atualização) a janela é limpa e mostra só o essencial, uma linha por acontecimento, com quem usou:
-
-```
-FIGURINHAS COM SOM  v9d39d37
-──────────────────────────────────────────────
-16:48  ● bot iniciado · ouvindo comandos
-16:48  · +55 11 98765-4321 (Maria) usou !ajuda
-16:49  ✓ +55 11 98765-4321 (Maria) usou !som  com som · 7,5 s
-16:50  ✗ Amigos · +55 11 91234-5678 (Ana) usou !fig  TRECHO · ref 086009 · O vídeo tem só 0:18.
-›
-```
-
-No `›` dá para digitar: `status` (conexão, fila, versão, contagem), `atualizar`, `atualizar off`/`on`, `erros`, `erros <ref>`, `grupos` (todos os grupos do bot), `grupos novos ativos`/`silenciados`, `privado on`/`off`, `entrada`, `limpar`, `ajuda` e `sair`. Os números de quem usou aparecem só na janela; o registro de erros em `dados/` não guarda telefones.
-
-### Mandar figurinhas do computador
-
-Tem uma foto, um GIF ou um vídeo **no computador** e quer a figurinha no WhatsApp, sem passar o arquivo para o celular? Ponha `LOCAL_INBOX=true` no `.env`, abra o bot de novo e abra **http://localhost:3998** no navegador. É só **arrastar os arquivos** para a página: o bot faz as figurinhas e manda no WhatsApp de quem cuida dele (o 1º número do `ADMIN_NUMBERS`, ou o próprio número do bot).
-
-- **Foto** vira figurinha parada; **GIF e vídeo** viram animada, **com som** quando o vídeo tem (até 30 s; o resto é cortado). A caixa "Imagem inteira" mantém a imagem toda com bordas, em vez de cortar o centro.
-- **Figurinha `.webp` pronta** vai como está. Para ela ir **com som**, solte junto o arquivo de som de **mesmo nome** (`gato.webp` + `gato.ogg`; também MP3, M4A, WAV). Figurinha parada com som vira animada com a duração do som, porque a figurinha com som do WhatsApp é sempre animada.
-- A página só abre **neste computador** (`127.0.0.1`); outros aparelhos da rede e sites da internet são recusados. Os arquivos não saem do computador, a não ser para o WhatsApp.
-- Digite `entrada` na janela do bot para ver o endereço.
-
-**Para programadores:** extensões do navegador e scripts também podem usar a entrada, com a senha que o bot cria na primeira vez (`dados/entrada-local.token`; `entrada` na janela mostra). Mande `Authorization: Bearer <senha>`:
-- `POST /figurinha` com JSON `{ "webp": "<base64>", "audio": "<base64, opcional>", "pacote": "opcional", "autor": "opcional" }` para figurinha pronta;
-- `POST /arquivo` com o próprio arquivo no corpo (cabeçalho `x-nome` com o nome; `?ajuste=inteiro` opcional) para foto, GIF ou vídeo;
-- `GET /estado` confere a senha e se o bot está conectado. Só aceita Origin de extensão (`chrome-extension://`, `moz-extension://`) ou nenhum.
-
-Os limites são os do WhatsApp: até 512×512, 1 MB com som, 500 KB animada sem som, 100 KB parada (a parada maior é comprimida de novo); arquivo de até 16 MB.
-
-## Grupos e privado
-
-O `ALLOWED_NUMBERS` escolhe **quem** pode usar o bot. Aqui você escolhe **onde** e **como**, tudo pelo WhatsApp, sem editar arquivo.
-
-### Painéis com enquete (tocar em vez de digitar)
-
-O WhatsApp não deixa mais conta comum mandar botões, então os painéis são **enquetes**: o bot manda uma enquete e cada toque numa opção é um clique. Depois de cada ação ele manda o painel de novo, já atualizado. Fica sempre **um painel só**: ao mandar um novo, o bot apaga o anterior. Cada enquete vale por 10 minutos (depois disso, peça o painel de novo); votos de quem não pode mexer são ignorados, e a cada voto o bot confere de novo se a pessoa ainda é adm do grupo. Os comandos de texto continuam funcionando.
-
-### Painel do dono (no privado do bot)
-
-Quem cuida do bot (o número do bot e o `ADMIN_NUMBERS`) manda, de preferência no privado do bot:
-
-| Comando | O que faz |
+| الأمر | ما يفعله |
 |---|---|
-| `!entrar https://chat.whatsapp.com/...` | O bot entra no grupo pelo link e manda um "oi" curto lá. Se o grupo pede aprovação, ele pede para entrar. |
-| `!dono` | Painel de quem cuida do bot: conexão, fila, versão, grupos, privado e atualização, com atalhos para ver os grupos, procurar atualização, ver erros e ligar/desligar o privado. |
-| `!grupos` | Lista **todos os grupos** em que o bot está, numerados, com 🔊 ativo, 🔇 silenciado ou ⏸️ pausado, e o que cada um ligou (👑 só adms, 🤖 auto, 🏷️ pacote). Em seguida, uma enquete para abrir o painel de um grupo (com um grupo só, o painel dele já vem). |
-| `!painel 3` | O painel do grupo 3 da lista. |
-| `!silenciar 3` / `!ativar 3` | Cala ou religa o bot no grupo 3 (ele continua no grupo). `!silenciar todos` / `!ativar todos` vale para todos (no privado ou de dentro de qualquer grupo). |
-| `!soadm 3 on`, `!auto 3 on`, `!pacote 3 Nome \| Autor` | O mesmo que os adms fazem dentro do grupo, mas de longe. |
-| `!sair 3` | Sai do grupo 3 (pede confirmação: `!sair 3 sim`). Dentro de um grupo, `!sair sim`. |
-| `!grupos novos silenciados` / `ativos` | Como começam os grupos em que o bot entrar daqui para frente. Silenciados: ele entra calado e você ativa os que quiser. |
-| `!privado off` / `on` | Desliga ou liga as conversas privadas (com `off`, ele só funciona em grupos). |
-| `!grupos dono responde` / `calado` | Nos grupos silenciados, o bot atende você ou fica calado para você também (o padrão). Também no `!dono`. |
+| `!som` أو `!fs` | ملصق متحرك **مع الصوت** من الفيديو كله (حتى 30 ثانية). أرسل الفيديو بهذا التعليق، أو رُدّ على فيديو بالأمر. |
+| `!som <رابط>` | المثل، من رابط يوتيوب أو تيك توك أو إنستغرام أو X. بدون تحديد نهاية المقطع يُستخدم 10 ثوانٍ. |
+| `!som 0:42 <رابط>` | يبدأ من الثانية 0:42 ويستخدم 10 ثوانٍ. و`!som 0:42-1:05` يستخدم ذلك المقطع فقط، حتى 30 ثانية. يعمل أيضًا مع فيديو مُرسل. |
+| `!fig` أو `!f` أو `!s` | ملصق عادي بدون صوت من صورة أو فيديو أو GIF أو رابط (يقبل تحديد المقطع أيضًا)، بحد أقصى 10 ثوانٍ. |
+| `!video` أو `!mp4` أو `!v` | رُدّ على ملصق بهذا الأمر ليصبح فيديو: مع الصوت إن كان ملصقًا صوتيًا (تتكرر الحركة حتى ينتهي الصوت)، والمتحرك بدون صوت يصبح GIF، والثابت يصبح فيديو مدته 5 ثوانٍ. |
+| `!foto` أو `!img` | رُدّ على ملصق ليصبح صورة (من الملصق المتحرك: الإطار الأول). |
+| `!roubar` أو `!renomear` | رُدّ على ملصق ليعود باسم حزمتك أنت (والمؤلف اختياريًا). الملصق الصوتي يبقى بصوته. الصيغة الكاملة في التفاصيل أدناه. |
+| `!menu` أو `!ajuda` | قائمة مختصرة بالأوامر. التفاصيل في مواضيع: `!ajuda link`، `!ajuda trecho`، `!ajuda video`، `!ajuda limites`. وإذا أخطأت في كتابة أمر يقترح عليك البوت الصحيح. |
+| `!atualizar` | **لمالك البوت فقط**: يتحقق من وجود إصدار جديد ويثبّته الآن. و`!atualizar off` أو `on` يوقف التحديث التلقائي أو يعيده. |
+| `!painel` و `!silenciar` و `!ativar` و `!soadm` و `!auto` و `!pacote` | **لمشرفي المجموعة**: لوحة المجموعة، كتم البوت أو إعادة تنشيطه، قصره على المشرفين، تحويل كل وسائط المجموعة إلى ملصقات تلقائيًا، واسم حزمة المجموعة. |
+| `!entrar` و `!grupos` و `!sair` و `!privado` | **لمالك البوت فقط**: إدخال البوت إلى مجموعة برابط، عرض كل المجموعات مرقّمة والتعديل على أي منها (`!silenciar 3`، `!sair 3`)، وتشغيل المحادثات الخاصة أو إيقافها. |
 
-Os números seguem a **última lista** que você viu no `!grupos`. Rodando o bot no **seu próprio número**? Use `!grupos novos silenciados`, `!silenciar todos`, `!ativar` só nos grupos certos e `!privado off`: assim ninguém dispara o bot nas suas outras conversas.
+تفاصيل تخص الأوامر:
 
-### Painel dos adms (dentro do grupo)
+- صيغ الوقت المقبولة: `42`، `42s`، `0:42`، `1:02:03`.
+- يمكن أيضًا **الرد** على رسالة تحتوي الفيديو أو الرابط بالأمر نفسه.
+- `!som inteiro` و`!fig inteiro` يحفظان الصورة كاملة مع حدود شفافة بدل قصّ الوسط.
+- لإعادة التسمية مع تحديد المؤلف اكتب: `!roubar اسم الحزمة | المؤلف`، أو `!roubar اسم الحزمة` وحده.
+- تفاعلات البوت: 🕒 في قائمة الانتظار · ⏳ قيد المعالجة · 🔊 خرج مع الصوت · ✅ خرج بدون صوت · ❌ خطأ.
+- كل خطأ يعود في جملة قصيرة مع رمز مرجعي، مثل `erro REDE · ref a1b2c3`، ويستطيع المالك عرض آخر الأخطاء بالأمر `!erros` أو تفاصيل خطأ واحد بالأمر `!erros a1b2c3`.
 
-Os administradores de cada grupo cuidam do bot no próprio grupo (o bot **não** precisa ser adm):
+## الحدود الحقيقية التي يفرضها الكود
 
-| Comando | O que faz |
+| الحد | القيمة |
 |---|---|
-| `!painel` | O bot manda o painel do grupo **no seu privado** (no grupo fica só "📩 Mandei no seu privado"): uma enquete que mostra como o bot está (ativo ou silenciado, quem usa, auto-figurinha, pacote), e tocar numa opção liga ou desliga. Lá só você vê e vota; se não der para mandar no privado, ele vem no grupo. |
-| `!silenciar` / `!ativar` | O bot para de responder no grupo, ou volta (também tira a pausa de flood). |
-| `!soadm on` / `off` | Só os adms do grupo usam o bot ali. Quem não é adm recebe um aviso uma vez e depois é ignorado. |
-| `!auto on` / `off` | **Auto-figurinha**: toda foto, GIF ou vídeo de até 15 s mandado no grupo vira figurinha (sem som), sem ninguém pedir. Nunca as de visualização única. |
-| `!pacote Nome \| Autor` | Nome do pacote das figurinhas feitas no grupo. `!pacote padrão` volta ao nome normal. |
+| أبعاد الملصق | 512×512 دائمًا |
+| حجم صورة الملصق الصوتي | حتى 1 ميغابايت. القياسات على أندرويد: 1.01 ميغابايت ظهرت سليمة، ومن 1.07 ميغابايت ظهر الصوت بدون صورة. |
+| مدة الملصق الصوتي | 30 ثانية افتراضيًا (المتغير `MAX_SOUND_SECONDS` في `src/convert.ts`، ويمكن رفعه إلى 60) |
+| الملصق المتحرك بدون صوت | 500 كيلوبايت و10 ثوانٍ كحد أقصى |
+| الملصق الثابت | 100 كيلوبايت كحد أقصى |
+| حجم الملف المُرسل إلى البوت | 16 ميغابايت كحد أقصى (أما الروابط فتعمل مع فيديوهات أطول لأن الجزء المطلوب فقط هو ما يُنزَّل) |
+| صيغة الصوت | Ogg/Opus أحادي القناة بتردد 48 kHz، وهو تنسيق الرسائل الصوتية في واتساب |
 
-Os adms veem a linha do `!painel` no `!menu` (e os comandos de texto em `!ajuda painel`); os outros participantes não.
+ولأن الحجم هو القيد الحقيقي، ينزل عدد الإطارات تلقائيًا (من 15 إلى 4 إطارًا في الثانية) حسب طول المقطع وحركته. لذلك الملصق الطويل يبدو أقل سلاسة، وينبّهك البوت ويقترح مقطعًا أقصر عند الحاجة.
 
-### Como fica guardado
+## متغيرات البيئة المهمة
 
-- As escolhas de cada grupo ficam em `dados/grupos.json` (só ids de grupo e as escolhas, nenhum telefone). Na primeira vez com esta versão, os grupos em que o bot já está continuam **ativos**, como antes.
-- As regras gerais ficam no `.env`: `NEW_GROUPS` (grupos novos) e `PRIVATE_CHATS` (conversas privadas). Os comandos gravam lá sozinhos.
-- **Quem cuida do bot é sempre atendido**, em qualquer conversa, menos nos grupos silenciados: lá o bot fica calado para ele também, e só `!ativar` e `!painel` funcionam. Quem prefere continuar sendo atendido nesses grupos manda `!grupos dono responde` (e `!grupos dono calado` para voltar); a escolha fica salva no `.env`.
-- Na janela do bot, `grupos`, `grupos novos ...` e `privado on`/`off` também funcionam.
+تُضبط في ملف `.env` بعد نسخه من `.env.example`. الجدول يذكر ما يهم فعليًا في التشغيل اليومي؛ وبقية المتغيرات مشروحة داخل الملف نفسه.
 
-## Fila, anti-flood e quedas
-
-**Fila.** O bot faz até 3 figurinhas ao mesmo tempo (1, 2 ou 3, conforme os núcleos do computador; ajuste em `MAX_PARALLEL`). A vez é sempre da conversa menos atendida: se um grupo manda 6 pedidos e alguém manda 1 no privado, o do privado passa na frente do resto do grupo. Quem está esperando recebe a reação 🕒, que vira ⏳ quando começa.
-
-| Limite | Valor | Ao passar |
+| المتغير | الافتراضي | وظيفته |
 |---|---|---|
-| Pedidos de uma pessoa na fila | 2 | "Você já tem pedidos na fila" |
-| Pedidos de uma conversa na fila | 6 | "Já tem muitos pedidos desta conversa" |
-| Pedidos na fila no total | 20 (`MAX_PENDING`) | "Estou com muitos pedidos agora" |
-| Comandos por pessoa por minuto | 6 | "Calma, espere um minuto" |
-| Comandos por grupo por minuto | 20 | "Muitos pedidos neste grupo" |
-| Mensagens enviadas pelo bot por minuto | 60 (`MAX_MESSAGES_PER_MINUTE`) | as mensagens esperam a vez, nada se perde |
+| `ALLOWED_NUMBERS` | فارغ (الجميع) | الأرقام المسموح لها باستخدام البوت، بأرقام فقط مع رمز الدولة، مفصولة بفواصل، مثل `201012345678`. تركه فارغًا يعني أن أي شخص يرسل إلى رقم البوت يستخدمه. |
+| `ADMIN_NUMBERS` | فارغ | أرقام مالك البوت، ومنها تُقبل أوامر الإدارة مثل `!atualizar`. رقم البوت نفسه مسموح دائمًا. |
+| `AUTO_UPDATE` | `false` في هذه النسخة | التحديث التلقائي من GitHub. **في هذا المستودع هو مغلق افتراضيًا** حتى لا يستبدل إصدار من المستودع الأصلي تعديلاتنا. لتفعيله اجعله `true` وانشر إصدارات في هذا المستودع نفسه. |
+| `PRIVATE_CHATS` | `true` | `false` يعني أن البوت لا يرد في المحادثات الخاصة، فقط في المجموعات. |
+| `NEW_GROUPS` | `ativos` | حالة المجموعات الجديدة التي يدخلها البوت: `ativos` يرد فورًا، و`silenciados` يبقى صامتًا حتى يُنشَّط. |
+| `PAIRING_NUMBER` | فارغ (رمز QR) | رقم البوت للربط برمز اقتران بدل مسح الرمز. |
+| `STICKER_PACK_NAME` و `STICKER_PUBLISHER` | `Criada por Dexter` وفارغ | اسم الحزمة والمؤلف الظاهران عند الضغط على الملصق. |
+| `QR_PORT` | `3999` | منفذ الصفحة المحلية التي تعرض رمز QR. |
+| `MAX_PENDING` | `20` | أقصى عدد طلبات في قائمة الانتظار. |
+| `MAX_PARALLEL` | تلقائي | عدد الملصقات التي تُصنع في الوقت نفسه (1 إلى 3 حسب أنوية المعالج). |
+| `MAX_MESSAGES_PER_MINUTE` | `60` | أقصى عدد رسائل يرسلها البوت في الدقيقة. |
+| `FLOOD_PAUSE_MINUTES` | `10` | مدة إيقاف من يتجاوز الحد مرة أخرى (شخصًا كان أو مجموعة). القيمة `0` تعطّل الإيقاف. |
+| `AUTH_DIR` و `DATA_DIR` | `./sessao` و `./dados` | مجلد الجلسة (يعادل تسجيل الدخول) ومجلد الطلبات والأخطاء. لا تشارك أيًّا منهما. |
+| `FFMPEG_PATH` و `FFPROBE_PATH` | من PATH | مسار FFmpeg و ffprobe إذا لم يكونا في PATH. |
+| `YTDLP_PATH` | من PATH | مسار `yt-dlp` المستخدم كبديل احتياطي للروابط. |
+| `DEBUG` و `LOG_LEVEL` | `false` و `silent` | سجلات مفصّلة للتشخيص. |
 
-Cada aviso de limite sai no máximo uma vez a cada 2 minutos por pessoa ou grupo, para o próprio aviso não virar flood. Quem cuida do bot não entra nos limites por pessoa e por grupo.
+## كيف يعمل الملصق الصوتي
 
-**Pausa por flood.** Quem passa do limite de novo dentro de 10 minutos fica **pausado** por 10 minutos (`FLOOD_PAUSE_MINUTES`): uma pessoa, ou o grupo inteiro. O bot avisa uma vez ("vou ignorar seus pedidos até 14:20") e depois só ignora. Ninguém é bloqueado no WhatsApp. A pausa de um grupo aparece no `!grupos`, e `!ativar` tira antes da hora.
-
-**Quedas.**
-
-- **Internet caiu:** reconecta sozinho (tenta de novo em 1 s, 2 s, 4 s… até 1 min entre tentativas, sem parar). Ao voltar, responde os pedidos mandados enquanto estava fora, de até 3 horas atrás (`MAX_MESSAGE_AGE_MINUTES`), com um "desculpe a demora".
-- **O bot caiu** (erro inesperado, falta de memória): o inicializador reabre em 2 s, 4 s, 8 s… Se cair 5 vezes em 10 minutos, para e deixa o erro na tela.
-- **Som das figurinhas:** quando alguém responde a uma figurinha com som, o WhatsApp manda só a imagem. Por isso o bot lembra o som das figurinhas que ele fez ou viu passar (em `dados/figurinhas-com-som.json`, só as chaves de download, das 1000 mais recentes) para o `!video` e o `!roubar` saírem com som.
-- **Pedidos pela metade:** ficam salvos em `dados/pedidos.json` e são retomados quando o bot volta (de queda, atualização ou do computador desligado). Um pedido que derrubou o bot duas vezes é abandonado, com aviso, para não entrar num ciclo de quedas.
-- **Computador reiniciou:** no Windows, dê dois cliques em **`LIGAR-COM-O-WINDOWS.bat`** e o bot liga sozinho (minimizado) ao entrar no Windows. Dois cliques de novo desfazem. No Linux, use um serviço (systemd) ou o `pm2`.
-
-**Erros.** Toda falha vira uma resposta curta com o motivo, um código e uma referência:
-
-> Não consegui baixar o arquivo do WhatsApp (ele pode ter expirado). Reenvie e tente de novo.
-> _(erro WA-DOWNLOAD · ref 3f9a1c)_
-
-Quem cuida do bot manda `!erros` para ver os últimos erros, ou `!erros 3f9a1c` para os detalhes técnicos de um (também dá para digitar `erros` na janela do bot). Tudo fica em `dados/erros.jsonl`, sem números de telefone nem conteúdo de mensagens.
-
-| Código | O que houve |
-|---|---|
-| `TAMANHO`, `RESOLUCAO`, `TRECHO` | Arquivo grande demais, resolução acima de 4K, trecho fora do vídeo |
-| `ARQUIVO-ILEGIVEL`, `ARQUIVO-VAZIO`, `SEM-VIDEO`, `SEM-IMAGEM` | Arquivo corrompido ou sem a mídia esperada |
-| `LIMITE-1MB`, `LIMITE-500KB`, `LIMITE-100KB`, `ANIMACAO` | Não coube no limite do WhatsApp, ou o vídeo é parado demais |
-| `AUDIO`, `SOM-RECUSADO` | Não deu para extrair o áudio, ou o WhatsApp recusou a versão com som (a figurinha sai sem som) |
-| `LINK-BAIXAR`, `LINK-FOTOS`, `LINK-INVALIDO` | Problema com o link (privado, removido, post só de fotos). No Instagram, quase sempre é o `yt-dlp` faltando ou velho (veja Solução de problemas) |
-| `LINK-BLOQUEADO` | O YouTube entregou o vídeo cortado e o `yt-dlp` não está instalado (veja Solução de problemas) |
-| `WA-DOWNLOAD` | Não conseguiu baixar a mídia do WhatsApp |
-| `ENVIO`, `ENVIO-REDE` | A figurinha ficou pronta, mas o envio falhou |
-| `REDE` | A internet falhou no meio |
-| `DEMOROU`, `FFMPEG-TEMPO` | Passou do tempo máximo |
-| `FFMPEG`, `FFMPEG-FALTA` | O conversor falhou, ou o FFmpeg não está instalado |
-| `DISCO-CHEIO`, `MEMORIA` | Falta espaço ou memória no computador do bot |
-| `TRAVOU` | O pedido derrubou o bot duas vezes e foi abandonado |
-| `FIGURINHA-VIDEO`, `FIGURINHA-FOTO` | O `!video`/`!foto` não conseguiu converter a figurinha |
-| `FFMPEG-ANTIGO` | Figurinha animada, mas o FFmpeg instalado é antigo e não lê WebP animado (precisa de uma versão com o leitor `webp_anim`) |
-| `SESSAO-DESCONECTADA`, `SESSAO-DUPLICADA`, `NUMERO-BLOQUEADO` | Problemas de conexão que reabrir não resolve |
-| `WHATSAPP-VERSAO` | O WhatsApp recusou a versão do bot (erro 405) três vezes seguidas. O bot pergunta a versão atual ao WhatsApp a cada conexão; se isso falhar, confira a internet e abra o bot de novo (ele procura atualização ao abrir) |
-| `INTERNO` | Erro não previsto: veja os detalhes com `!erros <ref>` |
-
-## Configuração (`.env`)
-
-| Variável | Padrão | Para quê |
-|---|---|---|
-| `ALLOWED_NUMBERS` | vazio (todos) | Números que podem usar o bot (só dígitos, com DDI e DDD, separados por vírgula). Ex.: `5511999998888`. Número brasileiro sem o 55, ou com/sem o 9 da frente, também é reconhecido. |
-| `ADMIN_NUMBERS` | vazio | Números de quem cuida do bot e pode usar o `!atualizar` (mesmo formato do `ALLOWED_NUMBERS`). O próprio número do bot sempre pode. |
-| `NEW_GROUPS` | `ativos` | Como começam os grupos em que o bot entrar: `ativos` (já respondendo) ou `silenciados` (calado até alguém mandar `!ativar`). `!grupos novos ...` grava aqui. |
-| `FLOOD_PAUSE_MINUTES` | `10` | Pausa de quem passa do limite de novo pouco depois (pessoa ou grupo). `0` = sem pausa. |
-| `PRIVATE_CHATS` | `true` | `false` = não responde em conversas privadas, só em grupos (`!privado off`). |
-| `OWNER_IN_SILENCED_GROUPS` | `false` | `true` = quem cuida do bot continua sendo atendido nos grupos silenciados. Com `false`, lá o bot fica calado para ele também (só `!ativar` e `!painel` funcionam). `!grupos dono responde`/`calado` grava aqui. |
-| `AUTO_UPDATE` | `true` | `false` desliga a [atualização automática](#atualização-automática). O `!atualizar off`/`on` muda esse valor. |
-| `PAIRING_NUMBER` | vazio (QR code) | Número do bot, para conectar por **código** em vez de QR. Necessário quando o bot roda no mesmo celular do WhatsApp ([Termux](#termux-android)). |
-| `STICKER_PACK_NAME` | `Criada por Dexter` | Nome que aparece ao tocar na figurinha. |
-| `STICKER_PUBLISHER` | vazio | Autor mostrado ao lado do nome. |
-| `AUTH_DIR` | `./sessao` | Onde a sessão do WhatsApp é salva. |
-| `QR_PORT` | `3999` | Porta da página local do QR. |
-| `LOCAL_INBOX` | `false` | `true` liga a página para [mandar figurinhas do computador](#mandar-figurinhas-do-computador). |
-| `LOCAL_INBOX_PORT` | `3998` | Porta dessa página (só `127.0.0.1`). |
-| `LOCAL_INBOX_TO` | vazio | Número que recebe as figurinhas feitas por ela. Vazio: o 1º do `ADMIN_NUMBERS`, ou o próprio número do bot. |
-| `MAX_PENDING` | `20` | Pedidos na fila no total (fazendo + esperando). |
-| `MAX_PARALLEL` | automático | Figurinhas ao mesmo tempo (1, 2 ou 3 conforme os núcleos; 1 no Termux). |
-| `MAX_MESSAGE_AGE_MINUTES` | `180` | Ao voltar de uma queda, responde pedidos de até tantos minutos atrás. |
-| `MAX_MESSAGES_PER_MINUTE` | `60` | Ritmo máximo de mensagens enviadas pelo bot. |
-| `DATA_DIR` | `./dados` | Pedidos pendentes e registro de erros (não compartilhe). |
-| `FFMPEG_PATH`, `FFPROBE_PATH` | PATH | Caminho do FFmpeg, se não estiver no PATH. |
-| `YTDLP_PATH` | PATH | `yt-dlp`, usado como reserva quando as bibliotecas JS falham ou o YouTube entrega o vídeo cortado. Necessário para links do Instagram e recomendado para os do YouTube. |
-| `DEBUG` | `false` | Mostra cada mensagem recebida e o tempo de cada etapa (sem conteúdo nem números). |
-| `LOG_LEVEL` | `silent` | Logs internos do Baileys. |
-
-## Como funciona
-
-```mermaid
-flowchart LR
-  A[Vídeo + !som] --> B[Baixa a mídia]
-  B --> C[Decodifica 1x<br/>512 px · 15 qps]
-  B --> D[Extrai o áudio<br/>Ogg/Opus]
-  C --> E[Estima o tamanho<br/>com amostras]
-  E --> F[Codifica o WebP<br/>≤ 1 MB com som]
-  F --> G[Upload figurinha]
-  D --> H[Upload áudio<br/>+ sidecar]
-  G --> I[Mensagem de<br/>figurinha com som]
-  H --> I
-```
-
-### Como ficou rápido
-
-O que mais pesa é codificar o WebP animado (2–5 s por tentativa num vídeo pesado), e vídeo de celular raramente cabe em 500 KB na primeira qualidade. Em vez de tentar qualidade por qualidade, o bot:
-
-1. **Decodifica o vídeo uma única vez** para um intermediário de 512 px a 15 quadros/s (só os primeiros 10 s), enquanto extrai o áudio em paralelo.
-2. **Estima o tamanho** de cada degrau de qualidade com amostras de ~1,5 s (começo, meio e fim), em duas rodadas de amostras paralelas.
-3. **Codifica uma vez**, direto no melhor degrau que deve caber. Se a estimativa errar, desce um degrau.
-
-Os degraus vão de 15 até 4 quadros/s. Se a figurinha sai bem abaixo do limite (a estimativa errou para baixo), o bot tenta até dois degraus melhores. Num vídeo real com bastante movimento, a figurinha com som sai com uns 10 quadros/s em 10 s, 7 em 20 s e 5 em 30 s; numa animação, 15, 10 e 6. Quanto mais longa, mais quadros saem para caber em 1 MB (o tamanho do arquivo enviado não muda isso). Quando ela sai travada só por ser longa, o bot avisa e sugere um trecho menor (`!som 0:00-0:10`).
-
-| Vídeo de teste | Ingênuo (tentativa por tentativa) | Este bot |
-|---|---|---|
-| 1080×1920, 12 s, muito movimento | ~22 s | **~7 s** |
-| 720×1280, 4 s | — | **~3,5 s** |
-
-Meça no seu computador com `npm run bench -- seu-video.mp4`.
-
-O áudio sai em **Ogg/Opus mono 48 kHz**, o formato das mensagens de voz, que toca em todos os aparelhos. Leva um fade de 20 ms no começo e 120 ms no fim para não estalar quando a figurinha repete. Áudio totalmente mudo é detectado.
-
-### A figurinha com som no protocolo
-
-A figurinha e o áudio sobem como mídias separadas. O áudio recebe um `streamingSidecar` (HMAC-SHA256 de cada bloco de 64 KiB do arquivo cifrado, truncado em 10 bytes). A mensagem vai assim:
+تُرفع الصورة المتحركة والصوت كوسيطين منفصلين إلى خوادم واتساب، ويُضاف إلى الصوت حقل `streamingSidecar` (بصمة HMAC-SHA256 لكل كتلة من 64 كيلوبايت من الملف المشفّر، مقتطعة إلى 10 بايت). ثم تُبنى الرسالة بهذا الشكل:
 
 ```
 Message
  └─ 134 FutureProofMessage
       └─ 1 Message
-           └─ 26 StickerMessage (WebP animado)
-                └─ 26 AudioMessage (Ogg/Opus + streamingSidecar)
+           └─ 26 StickerMessage (صورة WebP متحركة)
+                └─ 26 AudioMessage (صوت Ogg/Opus + streamingSidecar)
 ```
 
-O campo 134 e o `StickerMessage.26` não existem no protobuf do [Baileys](https://github.com/WhiskeySockets/Baileys). O bot troca `proto.Message.encode` por uma versão que monta esses bytes só nas mensagens marcadas; todas as outras mensagens saem idênticas (há teste para isso). Detalhes em [`src/sound-sticker.ts`](src/sound-sticker.ts).
+الحقل 134 والحقل 26 داخل `StickerMessage` غير موجودين في تعريف protobuf الخاص بمكتبة Baileys، لذلك يستبدل البوت دالة `proto.Message.encode` بنسخة تُنشئ هذه البايتات للرسائل المعلَّمة فقط، وتمرّ بقية الرسائل كما هي (وهناك اختبار يتحقق من ذلك). التفاصيل في [`src/sound-sticker.ts`](src/sound-sticker.ts).
 
-## Estrutura
+## ملاحظات خاصة بهذه النسخة (Fork)
 
-| Arquivo | Papel |
+هذا المستودع نسخة متفرعة من [coelhobugado/whatsapp-figurinhas-com-som](https://github.com/coelhobugado/whatsapp-figurinhas-com-som)، والتغييرات التالية أُجريت فيه:
+
+- هذا الملف: `README.md` بالعربية، والنسخة البرتغالية الأصلية محفوظة في [`README.pt-BR.md`](README.pt-BR.md).
+- حُوِّلت حقول `repository` و`homepage` و`bugs` في `package.json` إلى هذا المستودع، حتى لا يعود التحديث التلقائي إلى المستودع الأصلي.
+- صار `AUTO_UPDATE=false` هو الافتراضي في `.env.example`، حتى لا يستبدل إصدار من المستودع الأصلي أي تعديل محلي.
+
+## تحذيرات
+
+- **عميل غير رسمي.** يعمل البوت عبر مكتبة Baileys كـ«جهاز مرتبط»، وهذا استخدام غير رسمي لواتساب. قد يؤدي إلى حظر الرقم، خصوصًا مع كثرة الرسائل أو الرد على أرقام مجهولة. استخدمه باعتدال وعلى مسؤوليتك، والأفضل أن يكون على رقم ثانوي لا تعتمد عليه.
+- **الصيغة مبنية على هندسة عكسية.** بنية الملصق الصوتي مأخوذة من التطبيق نفسه ولم تُعلن رسميًا، وقد يتوقف عملها بعد تحديث من واتساب. في تلك الحالة يرسل البوت الملصق بدون صوت بدل أن يفشل.
+- **مجلد `sessao/` يعادل تسجيل الدخول** إلى حساب واتساب. لا ترفعه ولا تشاركه.
+- **هذا المشروع غير مرتبط بواتساب أو ميتا.**
+- اختبر الصوت على تطبيق الهاتف؛ فهو المكان الذي أُجريت فيه القياسات المذكورة أعلاه.
+
+## حل المشكلات الشائعة
+
+| المشكلة | الحل |
 |---|---|
-| [`src/bot.ts`](src/bot.ts) | Conexão, comandos, fila, mensagens de erro |
-| [`src/convert.ts`](src/convert.ts) | Vídeo → WebP animado + áudio, com a estimativa de tamanho |
-| [`src/sound-sticker.ts`](src/sound-sticker.ts) | Monta e envia a figurinha com som |
-| [`src/webp.ts`](src/webp.ts) | Lê o WebP e grava o nome do pacote (EXIF) |
-| [`src/link-download.ts`](src/link-download.ts) | Baixa vídeos de TikTok/Instagram/YouTube/X pelo link, com fontes de reserva |
-| [`src/commands.ts`](src/commands.ts) | Comandos e localização da mídia (inclusive citada) |
-| [`src/queue.ts`](src/queue.ts) | Fila justa entre conversas, em paralelo, com limites e tempo máximo |
-| [`src/limits.ts`](src/limits.ts) | Anti-flood: limite por pessoa/grupo e ritmo de envio |
-| [`src/errors.ts`](src/errors.ts) | Reconhece cada erro, dá o código curto e guarda o registro (`!erros`) |
-| [`src/pending.ts`](src/pending.ts) | Pedidos salvos em disco para retomar depois de uma queda |
-| [`src/sticker-export.ts`](src/sticker-export.ts) | Figurinha → vídeo (`!video`) ou foto (`!foto`) |
-| [`src/terminal.ts`](src/terminal.ts) | Visual da janela do bot: abertura, horário e etiquetas coloridas (OK, FIG, AVISO, ERRO…) |
-| [`src/qr-page.ts`](src/qr-page.ts) | Página local com o QR de vinculação |
-| [`src/updater.ts`](src/updater.ts) | Atualização automática (git ou pacote do GitHub) |
-| [`scripts/iniciar-bot.mjs`](scripts/iniciar-bot.mjs) | Inicializador do `npm start`: reabre o bot depois de atualizar |
+| «الـ FFmpeg المثبّت لا يحتوي المرمّز…» | ثبّت نسخة كاملة من FFmpeg (انظر المتطلبات). |
+| رمز QR لا يظهر | افتح `http://localhost:3999` في المتصفح. |
+| روابط يوتيوب أو إنستغرام تفشل | ثبّت `yt-dlp` وحدّثه: `winget install yt-dlp.yt-dlp` على ويندوز، أو `brew install yt-dlp` على ماك، أو `pip install -U yt-dlp` على لينكس. |
+| لا يمكن مسح الرمز لأن البوت على الهاتف نفسه | ضع الرقم في `PAIRING_NUMBER`، وامسح مجلد `sessao/`، وأعد التشغيل. |
+| البوت لا يرد | فعّل `DEBUG=true` وتأكد من وصول الرسائل، وتحقق من `ALLOWED_NUMBERS`، ومن أن المجموعة ليست مكتومة أو موقوفة. |
+| رسالة «الـ FFmpeg قديم» مع ملصق متحرك | نسخة FFmpeg لديك لا تقرأ WebP المتحرك، ويلزمها قارئ `webp_anim`. |
 
-```bash
-npm run converter -- video.mp4 [--inteiro] [--trecho 0:42-0:47]   # gera saida/video.webp e saida/video.ogg, sem WhatsApp
-npm run bench -- video.mp4                   # mede o tempo de cada etapa
-npm run check                                # tipos + testes (os testes usam o FFmpeg)
-```
-
-## Perguntas frequentes
-
-**Qual o tamanho máximo de uma figurinha com som?**
-O bot faz figurinhas com som de até **30 segundos** e 1 MB. Nos nossos testes (Android) o WhatsApp tocou até 60 segundos, mas a imagem só aparece até ~1 MB: de 1,07 MB para cima toca o som e a figurinha fica em branco. Quem cuida do bot pode subir a duração até 60 trocando `MAX_SOUND_SECONDS` em [`src/convert.ts`](src/convert.ts). Figurinha sem som segue o limite oficial: 10 segundos e 500 KB.
-
-**Como fazer figurinha com som no WhatsApp?**
-Rode este bot, mande um vídeo (ou um link do YouTube, TikTok, Instagram ou X) para o número dele com `!som` e use a figurinha que voltar: dá para reencaminhá-la para outras conversas.
-
-**O WhatsApp já não faz isso sozinho?**
-Está começando: desde novembro de 2026 o WhatsApp libera aos poucos, para algumas pessoas, a criação de figurinha com som a partir de um vídeo da galeria. O bot funciona para todo mundo agora e faz o que o app não faz: figurinha direto de link, escolha do trecho exato de vídeos longos e uso em grupo.
-
-**Como faço figurinha de um momento específico de um vídeo do YouTube?**
-Mande `!som 1:23 <link>` (começa em 1:23 e usa 10 s) ou `!som 1:23-1:45 <link>` (só esse pedaço, de até 30 s). Ou, no YouTube, use **Compartilhar › Começar em** e mande o link com `!som`. Só o trecho é baixado, então funciona até com vídeos de horas.
-
-**Funciona em grupo?**
-Sim. Qualquer participante pode mandar `!som` com um vídeo ou respondendo a um vídeo do grupo (respeitando `ALLOWED_NUMBERS`, se configurado). Os adms do grupo podem calar o bot ali (`!silenciar`), deixar só os adms usarem (`!soadm on`) ou ligar a auto-figurinha (`!auto on`). Veja [Grupos e privado](#grupos-e-privado).
-
-**Por que a figurinha chegou sem som?**
-O bot responde com o motivo: o vídeo não tinha áudio, o áudio era mudo, ou o WhatsApp recusou a versão com som. Nesse caso ele manda a versão sem som para você não ficar sem nada.
-
-**Posso usar no meu número pessoal?**
-Pode, mas é mais seguro usar um número separado. Se usar o seu, os comandos que você digitar em qualquer conversa também serão atendidos.
-
-**Precisa deixar o computador ligado?**
-Sim, o bot precisa estar rodando para responder. Se ficar fora do ar por pouco tempo, ele responde ao voltar o que chegou nas últimas 3 horas. No Windows, o `LIGAR-COM-O-WINDOWS.bat` faz ele ligar sozinho com o computador. Para ficar 24 h, rode num servidor ou VPS (Node.js + FFmpeg).
-
-## Solução de problemas
-
-| Sintoma | O que fazer |
-|---|---|
-| "O FFmpeg instalado não tem o encoder…" | Instale um build completo do FFmpeg (veja Requisitos). |
-| QR não aparece | Abra http://localhost:3999 no navegador. |
-| `erro LINK-BLOQUEADO`, links do YouTube falhando, ou `LINK-BAIXAR` em post público do Instagram | O YouTube e o Instagram bloqueiam baixadores simples. Instale o **yt-dlp**, que o bot usa como reserva: Windows `winget install yt-dlp.yt-dlp`, macOS `brew install yt-dlp`, Linux/Termux `pip install -U yt-dlp`. Se já tem, atualize: `yt-dlp -U` (ou `pip install -U yt-dlp` se veio pelo pip). Os instaladores de 1 clique já instalam e atualizam a cada abertura. |
-| Não dá para escanear o QR (o bot está no mesmo celular) | Ponha o número do bot em `PAIRING_NUMBER` no `.env`, apague a pasta `sessao/` e abra de novo: aparece um código para digitar no WhatsApp. |
-| Termux: `npm ci` falha compilando `canvas` ou `sharp` | Rode `bash iniciar-termux.sh` (ele instala sem esses pacotes opcionais), ou `npm ci --omit=peer --ignore-scripts`. |
-| Termux: o bot para com a tela apagada | Rode `termux-wake-lock` e tire o Termux da economia de bateria nas configurações do Android. |
-| O `INICIAR-WINDOWS.bat` diz que não achou o FFmpeg logo depois de instalar | Feche a janela e abra o arquivo de novo (o Windows só enxerga programas novos numa janela nova). |
-| "Não entendi o tempo…" | Use `!som 0:42` ou `!som 0:42-0:47` (minutos:segundos). |
-| Bot não responde | Rode com `DEBUG=true` e veja se as mensagens chegam; confira `ALLOWED_NUMBERS` e se o grupo não está silenciado ou pausado (`!painel` no grupo, `!grupos` no privado do bot). |
-| Alguém recebeu "erro XYZ · ref abc123" | Mande `!erros abc123` ao bot (ou digite `erros abc123` na janela) para ver o detalhe técnico. |
-| "O bot caiu 5 vezes em 10 minutos" | Leia o erro na tela (ou em `dados/erros.jsonl`), resolva e abra o bot de novo. |
-| "Outra cópia do bot abriu esta mesma sessão" | Só pode haver um bot rodando por sessão. Feche o outro. |
-| "O celular desconectou o bot" | Apague a pasta `sessao/` e escaneie o QR de novo. |
-| "Atualização automática: há arquivos do bot modificados…" | Você mudou arquivos do projeto (instalação pelo git). Desfaça com `git checkout .` ou atualize à mão. |
-| "Não consegui instalar as dependências novas" | Confira a internet e rode `npm install` na pasta do bot. |
-
-## Avisos
-
-- **Formato não oficial.** A estrutura da figurinha com som vem de engenharia reversa do aplicativo; uma atualização do WhatsApp pode fazê-la chegar sem som. O bot então manda a versão sem som.
-- **Cliente não oficial.** O [Baileys](https://github.com/WhiskeySockets/Baileys) conecta como "aparelho conectado". Automação no WhatsApp pode levar ao bloqueio do número, principalmente com muitas mensagens ou respostas a desconhecidos. Use com moderação e por sua conta e risco. Este projeto não tem relação com o WhatsApp nem com a Meta.
-- A pasta `sessao/` equivale a estar logado na conta. Ela está no `.gitignore`: **nunca publique**.
-
----
-
-<a id="english"></a>
-
-## English
-
-**WhatsApp sound sticker bot.** Send a video with the caption `!som` and get back an **animated sticker that plays the video's audio**. Built with Node.js, TypeScript, [Baileys](https://github.com/WhiskeySockets/Baileys) and FFmpeg.
-
-- Turns phone videos, GIFs, videos sent as documents and **YouTube/TikTok/Instagram/X links** into WhatsApp **stickers with sound** (audio stickers).
-- Pick the exact moment: `!som 0:42 <link>` or `!som 0:42-0:47 <link>`; only that clip is downloaded, so it works with hour-long videos. YouTube `?t=` links start at that time.
-- One-click setup on Windows (`INICIAR-WINDOWS.bat` installs Node.js and FFmpeg via winget, or downloads the portable builds from the official sites when winget is missing, and opens the QR code in the browser); `iniciar-mac-linux.sh` for macOS/Linux.
-- Fast: ~3–8 s per sticker. The video is decoded once, the WebP quality level is picked by sampling, and the audio is extracted in parallel.
-- Fills the 512×512 square (center crop) or keeps the whole frame with transparent borders (`!som inteiro`).
-- Custom sticker pack name, per-user fair queue, friendly error messages, silent-audio detection, graceful fallback to a regular sticker.
-- Runs on a phone: Termux (Android) is supported via `bash iniciar-termux.sh`, linking with a pairing code instead of a QR code (`PAIRING_NUMBER`).
-- Group panel: the owner makes the bot join by invite link (`!entrar`), lists every group (`!grupos`) and mutes, unmutes or leaves any of them from the bot's private chat (`!silenciar 3`, `!sair 3`). Group admins get their own panel: `!painel`, `!silenciar`/`!ativar`, admins-only mode (`!soadm on`), **auto-sticker** (`!auto on`) and a per-group pack name (`!pacote`). Repeated flooding pauses a person or group for 10 minutes; nobody is blocked on WhatsApp.
-- Self-updating: checks every 6 hours for a new [published release](https://github.com/coelhobugado/whatsapp-figurinhas-com-som/releases) (fast-forward to the release tag for clones, release tarball for ZIP installs), then restarts itself. The bot owner can turn it off with `!atualizar off` (or `AUTO_UPDATE=false`).
-- Conversion runs locally; no third-party conversion service. Links are fetched from the platforms themselves (one TikTok fallback uses SSSTik).
-
-**Quick start:** install Node.js 22.12+ and FFmpeg (with libwebp, libopus, libx264), then:
-
-```bash
-npm install && cp .env.example .env && npm start
-```
-
-Scan the QR code (terminal or http://localhost:3999) from **Settings › Linked devices** on the bot's phone. Commands: `!som` (sticker with sound), `!fig` (regular sticker), `!ajuda` (help).
-
-**How the sound sticker is sent:** the WebP and an Ogg/Opus voice-note-style audio are uploaded separately. The audio gets a `streamingSidecar`, and the message is wrapped as `Message.134 (FutureProofMessage) › Message.26 (StickerMessage) › StickerMessage.26 (AudioMessage)`. These fields are not in Baileys' protobuf, so the bot patches `proto.Message.encode` only for marked messages. The format was reverse engineered and may break with WhatsApp updates; this project is not affiliated with WhatsApp or Meta. Use at your own risk.
-
-## Licença
+## الرخصة
 
 [MIT](LICENSE) © 2026 Gabriel Fonseca Silva
 
-Os arquivos de exemplo `docs/exemplo-lhama.webp` e `docs/exemplo-lhama.mp4` são um trecho de 4 s do curta [Caminandes: Llama Drama](https://studio.blender.org/projects/caminandes/) (Pablo Vazquez, Beorn Leonard e Francesco Siddi; música e som de Jan Morgenstern), © Blender Foundation, sob [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Eles continuam sob essa licença, não sob a MIT.
+ملفا المثال `docs/exemplo-lhama.webp` و`docs/exemplo-lhama.mp4` مقطع من 4 ثوانٍ من فيلم [Caminandes: Llama Drama](https://studio.blender.org/projects/caminandes/) (Pablo Vazquez وBeorn Leonard وFrancesco Siddi، والموسيقى والصوت لـ Jan Morgenstern)، © Blender Foundation، برخصة [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). ويبقيان تحت تلك الرخصة لا تحت رخصة MIT.
+
+---
+
+## English summary
+
+A WhatsApp bot that turns a video (or a YouTube / TikTok / Instagram / X link) into an **animated sticker with sound**: a 512×512 animated WebP plus an Ogg/Opus track, sent as one sound-sticker message.
+
+- Commands are still Portuguese: `!som` (sticker with sound), `!som 0:42-0:47 <link>` (exact clip), `!fig` (sticker without sound), `!video`, `!foto`, `!roubar`, `!menu`, plus owner and group-admin commands. Arabic aliases are planned.
+- Requirements: Node.js 22.12+, FFmpeg with `libwebp_anim`, `libwebp`, `libopus`, `libx264`; `yt-dlp` is recommended for Instagram and YouTube links.
+- Limits: 512×512, sound-sticker image ≤ 1 MB, audio ≤ 30 s by default, animated ≤ 500 KB and ≤ 10 s, still ≤ 100 KB, input file ≤ 16 MB.
+- Link a number with the QR page at `http://localhost:3999` or with a pairing code (`PAIRING_NUMBER`).
+- This fork points its package metadata at `mrblackeg/whatsapp-figurinhas-com-som` and ships `AUTO_UPDATE=false` so upstream releases never overwrite local changes.
+- Unofficial client (Baileys) and a reverse-engineered message format: the number can get banned and the format can break after a WhatsApp update. The full Portuguese README is in [README.pt-BR.md](README.pt-BR.md).
