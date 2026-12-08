@@ -127,6 +127,18 @@ else
 fi
 mkdir -p "$HOME/.figurinhas/sessao" "$HOME/.figurinhas/dados" || die "تعذّر إنشاء مجلد البيانات في ~/.figurinhas"
 
+# الجلسة المحفوظة: إن كانت في مجلد المشروع (sessao/ أو الجلسة القديمة) ننقلها إلى المكان الجديد،
+# حتى لا يطلب البوت ربط واتساب من جديد بعد نقل المشروع.
+dest="$HOME/.figurinhas/sessao/creds.json"
+if [ -f "$dest" ]; then
+  echo "  جلسة محفوظة موجودة في $HOME/.figurinhas/sessao وسيستخدمها البوت."
+elif [ -f "./sessao/creds.json" ]; then
+  cp -a ./sessao/. "$HOME/.figurinhas/sessao/" || die "تعذّر نسخ الجلسة المحفوظة إلى ~/.figurinhas/sessao"
+  echo "  نقلت الجلسة المحفوظة من ./sessao إلى ~/.figurinhas/sessao، فلن يطلب البوت ربطًا جديدًا."
+else
+  echo "  لا جلسة محفوظة بعد: سيعرض البوت رمز QR عند التشغيل، وبعد الربط تُحفظ الجلسة في ~/.figurinhas/sessao."
+fi
+
 say "6/6 تمّت التهيئة."
 cat <<'NEXT'
 الخطوة التالية:

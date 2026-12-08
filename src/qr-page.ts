@@ -18,6 +18,8 @@ type State = {
   mode: LinkMode;
   pairing?: Pairing;
   erro?: string;
+  /** What the bot found on disk at AUTH_DIR when it started: the difference between "linked already" and "link again". */
+  session?: { found: boolean; registered: boolean; dir: string };
 };
 
 const state: State = { connected: false, mode: 'qr' };
@@ -126,7 +128,8 @@ export const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charse
   }
 </style></head><body><div class="wrap">
 <div class="top"><div class="brand"><span class="dot"></span>بوت الملصقات الصوتية</div>
-  <span class="pill" id="pill">● …</span></div>
+  <span class="pill" id="pill">● …</span>
+  <span class="pill off" id="sess" title="">● لا جلسة محفوظة</span></div>
 <div class="grid">
   <div>
     <h1>ربط واتساب بالبوت</h1>
@@ -231,6 +234,7 @@ function tick(){
   el('copy').disabled = left === 0;
 }
 function apply(status){
+  applySession(status.session);
   var wasPairing = state.pairing;
   state = status;
   paint(status);
@@ -248,6 +252,13 @@ function apply(status){
     var box = el('qrbox');
     if (box.dataset.qr !== status.qr) { box.innerHTML = status.svg; box.dataset.qr = status.qr; }
   }
+}
+function applySession(s){
+  var box = el('sess');
+  if (!s) { box.textContent = '● لا جلسة محفوظة'; box.className = 'pill off'; return; }
+  if (s.found && s.registered) { box.textContent = '● جلسة محفوظة'; box.className = 'pill'; box.title = s.dir; return; }
+  if (s.found) { box.textContent = '● جلسة غير مكتملة'; box.className = 'pill off'; box.title = s.dir; return; }
+  box.textContent = '● لا جلسة محفوظة'; box.className = 'pill off'; box.title = s.dir;
 }
 function poll(){
   fetch(API + '/estado', { cache: 'no-store' })
@@ -332,6 +343,7 @@ async function estado(): Promise<Record<string, unknown>> {
     svg,
     pairing: state.pairing ?? null,
     erro: state.erro ?? null,
+    session: state.session ?? null,
   };
 }
 
@@ -450,6 +462,11 @@ export function resetLinkState(): void {
 }
 
 export function setLinkMode(mode: LinkMode): void { state.mode = mode; }
+
+/** Records whether a saved session was found at startup, so the page can say so instead of silently asking for a QR. */
+export function setSessionInfo(session: { found: boolean; registered: boolean; dir: string }): void {
+  state.session = session;
+}
 
 /** Marks the bot as connected and closes the page shortly after (it shows "connected" first). */
 export function markConnected(): void {

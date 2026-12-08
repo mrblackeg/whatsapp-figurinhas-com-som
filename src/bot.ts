@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
@@ -28,7 +29,7 @@ import { downloadFromLink, LinkError, PLATFORM_NAME, youtubeStart, type FoundLin
 import { FloodGuard, Pacer, RateLimiter } from './limits.js';
 import { PendingStore, slimMessage, type PendingJob } from './pending.js';
 import { FairQueue, TimeoutError, withTimeout, type AddResult, type RefusalReason } from './queue.js';
-import { clearPairing, markConnected, normalizePairingNumber, resetLinkState, setLinkMode, setPairing, setQr, startQrPage,
+import { clearPairing, markConnected, normalizePairingNumber, resetLinkState, setLinkMode, setPairing, setQr, setSessionInfo, startQrPage,
   type Pairing } from './qr-page.js';
 import { InboxError, isWebp, loadOrCreateToken, startLocalInbox, type InboxFile, type InboxResult, type InboxSticker } from './local-inbox.js';
 import { forgetWhatsAppVersion, whatsAppVersion } from './wa-version.js';
@@ -938,18 +939,33 @@ function logArrival(type: string, message: WAMessage): void {
 
 async function onMessage(message: WAMessage): Promise<void> {
   if (!message.message || message.key.remoteJid === 'status@broadcast') return;
+  // Uma linha por mensagem que chega, sempre: sem isso o log fica vazio quando algo é descartado adiante
+  // (remetente fora de ALLOWED_NUMBERS, mensagem sem comando) e não há como saber se chegou ou não chegou.
+  const kinds = Object.keys(normalizeMessageContent(message.message) ?? {})
+    .filter(k => k !== 'messageContextInfo').map(k => k.replace(/Message$/, '')).join(', ');
+  log.info('وصلت رسالة', `${await who(message).catch(() => 'contato')} · ${kinds || 'نوع غير معروف'}` +
+    `${message.key.fromMe ? ' · من رقم البوت' : ''}`);
   const sentAt = Number(message.messageTimestamp ?? 0) * 1000;
   // Ao voltar de uma queda, responde o que chegou nas últimas horas (MAX_MESSAGE_AGE_MINUTES); o resto é velho demais.
-  if (sentAt && Date.now() - sentAt > MAX_AGE_MINUTES * 60_000) return;
+  if (sentAt && Date.now() - sentAt > MAX_AGE_MINUTES * 60_000) {
+    log.info('تجاهلت رسالة قديمة', `${Math.round((Date.now() - sentAt) / 60_000)} دقيقة أقدم من الحد (${MAX_AGE_MINUTES})`);
+    return;
+  }
   const text = messageText(normalizeMessageContent(message.message));
   const command = parseCommand(text);
   const jid = message.key.remoteJid!;
   if (!command) {
     if (isGroupJid(jid)) await maybeAutoSticker(message, sentAt);
     await maybeSuggest(message, text);
+    // Sem comando o bot fica calado de propósito: dizer isso no log evita "o bot não responde" sem pista nenhuma.
+    if (!isGroupJid(jid)) log.info('رسالة بلا أمر', `${await who(message).catch(() => 'contato')} · لم أرد: الرسالة لا تحمل أمرًا (مثل !ملصق)`);
     return;
   }
-  if (!firstTime(message) || !(await allowed(message))) return;
+  if (!firstTime(message)) return;
+  if (!(await allowed(message))) {
+    log.warn('رقم غير مسموح', `${await who(message).catch(() => 'contato')} · أضفه إلى ALLOWED_NUMBERS في .env ليستخدم البوت`);
+    return;
+  }
   if (isGroupJid(jid) && groups.ensure(jid)) log.info(`grupo novo: ${await groupName(jid)}`, groups.get(jid).state);
   const owner = await isAdmin(message);
   const person = personOf(message);
@@ -958,7 +974,7 @@ async function onMessage(message: WAMessage): Promise<void> {
   const silence = owner ? (groups.silencesOwner(jid, command) ? 'grupo silenciado (também para o dono)' : undefined)
     : await silenceReason(message, command, person);
   if (silence) {
-    if (DEBUG) log.debug(`ignorado: ${silence}`);
+    log.info('تجاهلت الأمر', `${await who(message).catch(() => 'contato')} · ${silence}`);
     return;
   }
   const actor = await who(message);
@@ -1896,6 +1912,13 @@ async function connect(pairNumber?: string): Promise<void> {
   await mkdir(AUTH_DIR, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   sessionRegistered = !!state.creds.registered;
+  // A sessão salva é a diferença entre "abriu ligado" e "pediu o QR de novo": mostra na tela e no log qual dos dois é.
+  const credsFile = join(AUTH_DIR, 'creds.json');
+  const sessionFound = existsSync(credsFile);
+  setSessionInfo({ found: sessionFound, registered: sessionRegistered, dir: AUTH_DIR });
+  log.info('sessão', sessionFound
+    ? `sessão salva encontrada em ${AUTH_DIR}${sessionRegistered ? ' (registrada)' : ' (ainda não registrada: vai pedir o código)'}`
+    : `nenhuma sessão salva em ${AUTH_DIR}: vou pedir o QR`);
   const { version, fromWhatsApp } = await whatsAppVersion();
   if (DEBUG) log.debug(`versão do WhatsApp Web ${version.join('.')} (${fromWhatsApp ? 'perguntada ao WhatsApp' : 'reserva: não deu para perguntar'})`);
   const current = makeWASocket({ version, auth: state, logger, markOnlineOnConnect: false, syncFullHistory: false });
