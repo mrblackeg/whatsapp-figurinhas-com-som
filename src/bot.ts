@@ -67,6 +67,8 @@ let autoUpdate = process.env.AUTO_UPDATE !== 'false';
 const FLOOD_PAUSE_MINUTES = Math.max(0, Number(process.env.FLOOD_PAUSE_MINUTES ?? 10) || 0);
 /** Nome mostrado ao tocar na figurinha (metadados EXIF). */
 const STICKER_META = { packName: process.env.STICKER_PACK_NAME ?? 'Criada por Dexter', publisher: process.env.STICKER_PUBLISHER ?? '' };
+/** Última figurinha que o bot montou: é ela que a página manda quando a pessoa escolhe um número. */
+let lastSticker: StickerResult | undefined;
 /** DEBUG=true registra a chegada de cada mensagem e o tempo das etapas (sem conteúdo; de números, só os 4 últimos dígitos de quem foi recusado). */
 const DEBUG = process.env.DEBUG === 'true';
 // A criptografia do WhatsApp escreve dados de sessão (com chaves) direto no console: calado, a não ser em DEBUG (e mesmo assim sem os dados).
@@ -327,6 +329,7 @@ function reportError(error: unknown, where: string, options: ReportOptions = {})
 // ---------------------------------------------------------------- pedidos
 
 async function sendPlainSticker(message: WAMessage, result: StickerResult): Promise<void> {
+  lastSticker = result;
   try {
     await retryOnce(() => send(message.key.remoteJid!,
       { sticker: result.sticker, isAnimated: result.animated, width: 512, height: 512 }, { quoted: message }), 'Envio da figurinha');
@@ -340,6 +343,7 @@ type UploadedAudio = ReturnType<typeof uploadStickerAudio>;
 /** Tenta a figurinha com som; devolve um aviso se precisou cair para a versão sem som. */
 async function trySoundSticker(message: WAMessage, media: { gif: boolean }, result: StickerResult,
   uploadedAudio: UploadedAudio | undefined, context: ErrorContext): Promise<{ sent: boolean; notice?: string; issue?: string }> {
+  lastSticker = result;
   if (!result.hasAudio) return { sent: false, notice: media.gif ? 'GIF بلا صوت، لذلك أرسلته بدون صوت.' : 'هذا الفيديو بلا صوت، لذلك أرسلته بدون صوت.' };
   if (result.audioSilent) return { sent: false, notice: 'صوت هذا الفيديو صامت، لذلك أرسلته بدون صوت.' };
   if (!result.audio) {
@@ -1746,7 +1750,40 @@ async function switchToQr(): Promise<void> {
   await connect();
 }
 
-const linkHandlers = { pair: pairWithNumber, useQr: switchToQr, restart: restartSession };
+/**
+ * Página → WhatsApp: manda a última figurinha montada para o número que a pessoa escreveu.
+ * Valida o número, confirma que ele existe no WhatsApp e devolve o motivo quando não dá (nunca um botão morto).
+ */
+async function sendStickerToNumber(raw: string): Promise<{ ok: boolean; to?: string; erro?: string }> {
+  const number = normalizePairingNumber(String(raw ?? ''));
+  if (!number) return { ok: false, erro: 'الرقم غير صحيح. اكتبه بصيغة دولية بدون + وبدون صفر في البداية، مثل 201096866415.' };
+  if (!socket || !sessionRegistered) return { ok: false, erro: 'البوت غير مرتبط بواتساب الآن، لذلك لا يمكنه الإرسال.' };
+  const result = lastSticker;
+  if (!result) return { ok: false, erro: 'لم يصنع البوت أي ملصق بعد. أرسل فيديو مع الأمر !ملصق أولًا ثم أعد المحاولة.' };
+  let jid: string | undefined;
+  try {
+    jid = (await socket.onWhatsApp(...phoneVariants(number)))?.find(entry => entry.exists)?.jid;
+  } catch (error) {
+    log.warn('verificação do número falhou', technicalText(error));
+    return { ok: false, erro: 'تعذّر التحقق من الرقم الآن. حاول مرة أخرى.' };
+  }
+  if (!jid) return { ok: false, erro: 'هذا الرقم ليس على واتساب.' };
+  try {
+    if (result.audio) {
+      const sent = await retryOnce(async () => { await pacer.wait(); return sendSoundSticker(socket!, jid!, { sticker: result.sticker, audio: result.audio!, durationMs: result.durationMs }); }, 'envio pela página');
+      soundMemory.remember(sent.id, sent.audio);
+    } else {
+      await retryOnce(async () => { await pacer.wait(); return send(jid!, { sticker: result.sticker, isAnimated: result.animated, width: 512, height: 512 }); }, 'envio pela página');
+    }
+  } catch (error) {
+    const { footer } = reportError(new SendError(technicalText(error), { cause: error }), 'envio pela página', { code: 'ENVIO-PAGINA', silent: true });
+    return { ok: false, erro: `رفض واتساب الإرسال. ${footer}` };
+  }
+  log.ok('أرسلت الملصق من الصفحة', `إلى …${number.slice(-3)}`);
+  return { ok: true, to: `…${number.slice(-3)}` };
+}
+
+const linkHandlers = { pair: pairWithNumber, useQr: switchToQr, restart: restartSession, sendSticker: sendStickerToNumber };
 
 // ---------------------------------------------------------------- entrada local (figurinha pronta vinda deste computador)
 

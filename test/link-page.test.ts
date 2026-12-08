@@ -7,6 +7,7 @@ const base = `http://127.0.0.1:${PORT}`;
 const asked: string[] = [];
 let modeQr = 0;
 let restarts = 0;
+const sent: string[] = [];
 
 const handlers = {
   pair: async (number: string): Promise<Pairing> => {
@@ -15,6 +16,12 @@ const handlers = {
   },
   useQr: async () => { modeQr += 1; },
   restart: async () => { restarts += 1; },
+  sendSticker: async (number: string) => {
+    sent.push(number);
+    if (number.length < 8) return { ok: false, erro: 'الرقم غير صحيح.' };
+    if (number === '201000000000') return { ok: false, erro: 'هذا الرقم ليس على واتساب.' };
+    return { ok: true, to: `…${number.slice(-3)}` };
+  },
 };
 
 startQrPage(PORT, { handlers });
@@ -102,4 +109,20 @@ test('link page: connected state', async () => {
     assert.equal(state.connected, true);
     const refused = await post('/parear', { number: '201096866415' });
     assert.equal(refused.status, 409, 'no new pairing once connected');
+});
+
+test('link page: sending the last sticker to a number', async () => {
+  const bad = await post('/enviar', { number: '123' });
+  assert.equal(bad.status, 400);
+  assert.match(String(bad.body.erro), /الرقم/);
+
+  const unknown = await post('/enviar', { number: '201000000000' });
+  assert.equal(unknown.status, 400);
+  assert.match(String(unknown.body.erro), /واتساب/);
+
+  const good = await post('/enviar', { number: '201096866415' });
+  assert.equal(good.status, 200);
+  assert.equal(good.body.ok, true);
+  assert.equal(good.body.to, '…415');
+  assert.deepEqual(sent, ['123', '201000000000', '201096866415']);
 });

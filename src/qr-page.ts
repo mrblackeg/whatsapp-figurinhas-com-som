@@ -32,6 +32,8 @@ export type LinkHandlers = {
   useQr: () => Promise<void>;
   /** Closes the current session (logs out, wipes the stored credentials) and starts a fresh one. */
   restart: () => Promise<void>;
+  /** Sends the last sticker the bot built to this number, from the linked session. */
+  sendSticker: (number: string) => Promise<{ ok: boolean; to?: string; erro?: string }>;
 };
 
 let handlers: LinkHandlers | undefined;
@@ -126,6 +128,7 @@ export const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charse
     .intro{display:none}
     .top{margin-bottom:20px}
   }
+@media (max-width:430px){.top{gap:8px}.pill{font-size:12px;padding:6px 10px;white-space:nowrap}}
 </style></head><body><div class="wrap">
 <div class="top"><div class="brand"><span class="dot"></span>بوت الملصقات الصوتية</div>
   <span class="pill" id="pill">● …</span>
@@ -176,6 +179,13 @@ export const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charse
         <h2 style="margin:0 0 6px;font-size:20px">تم الربط</h2>
         <p style="margin:0;color:#667085">البوت يعمل الآن. يمكنك إغلاق هذه الصفحة.</p></div></div>
       <div class="meta"><span>الحالة</span><span id="conn-number">متصل بواتساب</span></div>
+      <div style="height:1px;background:#eef0f4;margin:18px 0"></div>
+      <label class="f" for="para">أرسل آخر ملصق إلى رقم</label>
+      <div class="field"><input class="num" id="para" inputmode="numeric" placeholder="201096866415">
+        <button class="btn" id="enviar">أرسل الملصق</button></div>
+      <p class="hint">يُرسل آخر ملصق صنعه البوت من الجلسة المرتبطة إلى هذا الرقم.</p>
+      <p class="err" id="erro-envio" hidden><span>⚠</span><span id="erro-envio-text"></span></p>
+      <p class="hint" id="ok-envio" hidden></p>
     </div>
   </div>
 </div>
@@ -301,6 +311,17 @@ el('use-qr').onclick = function(){
     wantPhone = false; state.pairing = null; state.mode = 'qr'; show('view-qr');
   });
 };
+el('enviar').onclick = function(){
+  var number = el('para').value.trim();
+  var err = el('erro-envio'), ok = el('ok-envio');
+  err.hidden = true; ok.hidden = true;
+  el('enviar').disabled = true;
+  post('/enviar', { number: number }).then(function(res){
+    el('enviar').disabled = false;
+    if (!res.ok) { el('erro-envio-text').textContent = res.data.erro || 'تعذّر الإرسال. حاول مرة أخرى.'; err.hidden = false; return; }
+    ok.textContent = 'أُرسل إلى ' + (res.data.to || number) + ' ✓'; ok.hidden = false;
+  }).catch(function(){ el('enviar').disabled = false; el('erro-envio-text').textContent = 'تعذّر الوصول إلى البوت.'; err.hidden = false; });
+};
 el('reset').onclick = function(){ el('confirm').hidden = false; el('confirm-yes').disabled = false; };
 el('confirm-no').onclick = function(){ el('confirm').hidden = true; };
 el('confirm-yes').onclick = function(){
@@ -403,6 +424,13 @@ export function startQrPage(port: number, options: { open?: boolean; handlers?: 
           state.erro = 'لم يقبل واتساب هذا الرقم. تأكد أنه رقم واتساب فعّال ثم حاول مرة أخرى.';
           send(502, 'application/json', JSON.stringify({ erro: state.erro }));
         }
+        return;
+      }
+      if (req.method === 'POST' && path === '/enviar') {
+        if (!handlers) { send(503, 'application/json', JSON.stringify({ erro: 'البوت لم يجهّز الربط بعد.' })); return; }
+        const body = await readJson(req);
+        const result = await handlers.sendSticker(String(body.number ?? ''));
+        send(result.ok ? 200 : 400, 'application/json', JSON.stringify(result));
         return;
       }
       if (req.method === 'POST' && path === '/reiniciar') {
