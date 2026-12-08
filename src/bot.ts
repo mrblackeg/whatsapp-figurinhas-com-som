@@ -66,9 +66,7 @@ let autoUpdate = process.env.AUTO_UPDATE !== 'false';
 /** Pausa de quem faz flood (pessoa ou grupo inteiro), em minutos. 0 = sem pausa (só o limite por minuto). */
 const FLOOD_PAUSE_MINUTES = Math.max(0, Number(process.env.FLOOD_PAUSE_MINUTES ?? 10) || 0);
 /** Nome mostrado ao tocar na figurinha (metadados EXIF). */
-const STICKER_META = { packName: process.env.STICKER_PACK_NAME ?? 'Criada por Dexter', publisher: process.env.STICKER_PUBLISHER ?? '' };
-/** Última figurinha que o bot montou: é ela que a página manda quando a pessoa escolhe um número. */
-let lastSticker: StickerResult | undefined;
+const STICKER_META = { packName: process.env.STICKER_PACK_NAME ?? 'حمودي💋', publisher: process.env.STICKER_PUBLISHER ?? '' };
 /** DEBUG=true registra a chegada de cada mensagem e o tempo das etapas (sem conteúdo; de números, só os 4 últimos dígitos de quem foi recusado). */
 const DEBUG = process.env.DEBUG === 'true';
 // A criptografia do WhatsApp escreve dados de sessão (com chaves) direto no console: calado, a não ser em DEBUG (e mesmo assim sem os dados).
@@ -329,7 +327,6 @@ function reportError(error: unknown, where: string, options: ReportOptions = {})
 // ---------------------------------------------------------------- pedidos
 
 async function sendPlainSticker(message: WAMessage, result: StickerResult): Promise<void> {
-  lastSticker = result;
   try {
     await retryOnce(() => send(message.key.remoteJid!,
       { sticker: result.sticker, isAnimated: result.animated, width: 512, height: 512 }, { quoted: message }), 'Envio da figurinha');
@@ -343,7 +340,6 @@ type UploadedAudio = ReturnType<typeof uploadStickerAudio>;
 /** Tenta a figurinha com som; devolve um aviso se precisou cair para a versão sem som. */
 async function trySoundSticker(message: WAMessage, media: { gif: boolean }, result: StickerResult,
   uploadedAudio: UploadedAudio | undefined, context: ErrorContext): Promise<{ sent: boolean; notice?: string; issue?: string }> {
-  lastSticker = result;
   if (!result.hasAudio) return { sent: false, notice: media.gif ? 'GIF بلا صوت، لذلك أرسلته بدون صوت.' : 'هذا الفيديو بلا صوت، لذلك أرسلته بدون صوت.' };
   if (result.audioSilent) return { sent: false, notice: 'صوت هذا الفيديو صامت، لذلك أرسلته بدون صوت.' };
   if (!result.audio) {
@@ -897,7 +893,7 @@ function statusText(): string {
 
 function showOnline(text = 'البوت يعمل · يسمع الأوامر'): void {
   log.online(paint.bold(text));
-  log.detail(`WhatsApp: !ملصق · !عادي · !مساعدة      في هذه النافذة: ${TERMINAL ? 'اكتب ajuda' : 'Ctrl + C للخروج'}`);
+  log.detail(`WhatsApp: !ملصق /m · !عادي /s · !مساعدة /h      في هذه النافذة: ${TERMINAL ? 'اكتب ajuda' : 'Ctrl + C للخروج'}`);
 }
 
 /** Comandos digitados na janela do bot, no prompt "›" (com ou sem "!"). */
@@ -1751,15 +1747,16 @@ async function switchToQr(): Promise<void> {
 }
 
 /**
- * Página → WhatsApp: manda a última figurinha montada para o número que a pessoa escreveu.
- * Valida o número, confirma que ele existe no WhatsApp e devolve o motivo quando não dá (nunca um botão morto).
+ * Página → WhatsApp: recebe o arquivo que a pessoa escolheu, monta a figurinha com o mesmo pipeline do bot
+ * (foto vira parada, vídeo/GIF vira animada com som) e manda para o número digitado, da sessão ligada.
  */
-async function sendStickerToNumber(raw: string): Promise<{ ok: boolean; to?: string; erro?: string }> {
-  const number = normalizePairingNumber(String(raw ?? ''));
+async function sendFileToNumber(input: { number: string; data: Buffer; type?: string; name?: string }):
+Promise<{ ok: boolean; to?: string; sound?: boolean; erro?: string }> {
+  const number = normalizePairingNumber(String(input.number ?? ''));
   if (!number) return { ok: false, erro: 'الرقم غير صحيح. اكتبه بصيغة دولية بدون + وبدون صفر في البداية، مثل 201096866415.' };
   if (!socket || !sessionRegistered) return { ok: false, erro: 'البوت غير مرتبط بواتساب الآن، لذلك لا يمكنه الإرسال.' };
-  const result = lastSticker;
-  if (!result) return { ok: false, erro: 'لم يصنع البوت أي ملصق بعد. أرسل فيديو مع الأمر !ملصق أولًا ثم أعد المحاولة.' };
+  if (!input.data?.length) return { ok: false, erro: 'لم يصل أي ملف. اختر صورة أو فيديو ثم أرسل.' };
+  if (input.data.length > MAX_INPUT_BYTES) return { ok: false, erro: 'الملف أكبر من 16 ميجابايت. اختر ملفًا أصغر.' };
   let jid: string | undefined;
   try {
     jid = (await socket.onWhatsApp(...phoneVariants(number)))?.find(entry => entry.exists)?.jid;
@@ -1768,22 +1765,55 @@ async function sendStickerToNumber(raw: string): Promise<{ ok: boolean; to?: str
     return { ok: false, erro: 'تعذّر التحقق من الرقم الآن. حاول مرة أخرى.' };
   }
   if (!jid) return { ok: false, erro: 'هذا الرقم ليس على واتساب.' };
+  const target = jid;
+  const started = performance.now();
+  const to = `…${number.slice(-3)}`;
   try {
-    if (result.audio) {
-      const sent = await retryOnce(async () => { await pacer.wait(); return sendSoundSticker(socket!, jid!, { sticker: result.sticker, audio: result.audio!, durationMs: result.durationMs }); }, 'envio pela página');
-      soundMemory.remember(sent.id, sent.audio);
-    } else {
-      await retryOnce(async () => { await pacer.wait(); return send(jid!, { sticker: result.sticker, isAnimated: result.animated, width: 512, height: 512 }); }, 'envio pela página');
+    if (isWebp(input.data)) {
+      let info: ReturnType<typeof inspectWebp> | undefined;
+      try { info = inspectWebp(input.data); } catch { /* lido abaixo pelo FFmpeg */ }
+      const fits = info && info.width <= 512 && info.height <= 512 &&
+        input.data.length <= (info.animated ? MAX_ANIMATED_BYTES : MAX_STATIC_BYTES * 4);
+      if (fits) {
+        await retryOnce(() => send(target, { sticker: input.data, isAnimated: !!info?.animated, width: 512, height: 512 }), 'envio pela página');
+        log.ok('الصفحة: أرسلت ملصقًا جاهزًا', `${to} · ${seconds(performance.now() - started)}`);
+        return { ok: true, to, sound: false };
+      }
     }
+    if (STILL_TYPE.test(input.type ?? '') || STILL_EXT.test(input.name ?? '')) {
+      const result = await createStaticSticker(input.data, undefined, STICKER_META);
+      await retryOnce(() => send(target, { sticker: result.sticker, isAnimated: false, width: 512, height: 512 }), 'envio pela página');
+      log.ok('الصفحة: أرسلت ملصقًا ثابتًا', `${to} · ${seconds(performance.now() - started)}`);
+      return { ok: true, to, sound: false };
+    }
+    const result = await createAnimatedSticker(input.data, { withAudio: true, maxSeconds: MAX_SOUND_SECONDS, meta: STICKER_META });
+    let withSound = false;
+    if (result.audio && !result.audioSilent) {
+      try {
+        const sent = await retryOnce(async () => {
+          await pacer.wait();
+          return sendSoundSticker(socket!, target, { sticker: result.sticker, audio: result.audio!, durationMs: result.durationMs });
+        }, 'envio pela página (som)');
+        soundMemory.remember(sent.id, sent.audio);
+        withSound = true;
+      } catch (error) {
+        reportError(error, 'envio pela página (som)', { silent: true });
+      }
+    }
+    if (!withSound) {
+      const plain = result.soundOnly ? await createAnimatedSticker(input.data, { maxSeconds: MAX_SECONDS, meta: STICKER_META }) : result;
+      await retryOnce(() => send(target, { sticker: plain.sticker, isAnimated: plain.animated, width: 512, height: 512 }), 'envio pela página');
+    }
+    log.ok('الصفحة: أرسلت ملصقًا', `${to} · ${withSound ? 'بالصوت' : 'بدون صوت'} · ${seconds(performance.now() - started)}`);
+    return { ok: true, to, sound: withSound };
   } catch (error) {
+    if (error instanceof ConversionError) return { ok: false, erro: error.message };
     const { footer } = reportError(new SendError(technicalText(error), { cause: error }), 'envio pela página', { code: 'ENVIO-PAGINA', silent: true });
-    return { ok: false, erro: `رفض واتساب الإرسال. ${footer}` };
+    return { ok: false, erro: `تعذّر الإرسال. ${footer}` };
   }
-  log.ok('أرسلت الملصق من الصفحة', `إلى …${number.slice(-3)}`);
-  return { ok: true, to: `…${number.slice(-3)}` };
 }
 
-const linkHandlers = { pair: pairWithNumber, useQr: switchToQr, restart: restartSession, sendSticker: sendStickerToNumber };
+const linkHandlers = { pair: pairWithNumber, useQr: switchToQr, restart: restartSession, sendFile: sendFileToNumber };
 
 // ---------------------------------------------------------------- entrada local (figurinha pronta vinda deste computador)
 

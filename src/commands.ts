@@ -56,6 +56,28 @@ const ALIASES: Record<string, Command> = {
   '!حزمة': 'pacote',
 };
 
+/**
+ * Atalho de uma letra por comando, sem repetir letra: `!m`, `!s`, `!r`... Valem com `!` e com `/`.
+ * O `!f` antigo continua valendo para a figurinha, junto do `!s`.
+ */
+export const SHORT_ALIASES: Record<string, Command> = {
+  m: 'som', s: 'figurinha', v: 'video', p: 'foto', r: 'roubar',
+  h: 'ajuda', u: 'atualizar', e: 'erros', o: 'dono',
+  j: 'entrar', l: 'sair', g: 'grupos', d: 'privado',
+  c: 'painel', q: 'silenciar', a: 'ativar', x: 'soadm', t: 'auto', k: 'pacote',
+};
+
+/** Prefixos aceitos: o de sempre (`!`) e a barra (`/`). */
+export const COMMAND_PREFIXES = ['!', '/'] as const;
+
+for (const [letter, command] of Object.entries(SHORT_ALIASES)) {
+  for (const prefix of COMMAND_PREFIXES) ALIASES[prefix + letter] = command;
+}
+// O que já valia com `!` também vale com `/` (os nomes árabes, os portugueses e os atalhos).
+for (const [alias, command] of Object.entries(ALIASES)) {
+  if (alias.startsWith('!')) ALIASES['/' + alias.slice(1)] = command;
+}
+
 /** Palavras árabes que valem o mesmo que as palavras portuguesas já aceitas depois do comando. */
 const KEYWORDS: Record<string, string> = {
   'تشغيل': 'on', 'تفعيل': 'on', 'نعم': 'sim',
@@ -79,49 +101,57 @@ export function normalizeKeywords(text: string): string {
 export const HELP_TEXT = [
   '🔊 *ملصقات بالصوت*',
   '',
-  '🎬 `!ملصق` → فيديو أو GIF يصبح ملصقًا *بالصوت*',
-  '🖼️ `!عادي` → صورة أو فيديو أو GIF يصبح ملصقًا',
-  '🔁 `!فيديو` · `!صورة` → الملصق يصبح فيديو أو صورة',
-  '✏️ `!تسمية الاسم` → يغيّر اسم الملصق',
+  '🎬 `!ملصق` أو `/m` → فيديو أو GIF يصبح ملصقًا *بالصوت*',
+  '🖼️ `!عادي` أو `/s` → صورة أو فيديو أو GIF يصبح ملصقًا',
+  '🔁 `!فيديو` `/v` · `!صورة` `/p` → الملصق يصبح فيديو أو صورة',
+  '✏️ `!تسمية` `/r` الاسم → يغيّر اسم الملصق',
   '_أرسل الأمر مع الوسائط، أو رُدّ به على الوسائط._',
   '',
-  '📖 *Mais:* `!ajuda link` · `!ajuda trecho` · `!ajuda limites`',
+  '',
+  '📖 *Mais:* `!ajuda link` · `!ajuda trecho` · `!ajuda limites` · `!ajuda اختصارات`',
 ].join('\n');
 
 /** Linha a mais no menu para os adms do grupo. */
-export const GROUP_ADMIN_MENU_LINE = '👑 *مشرف المجموعة:* `!لوحة` تضبط البوت هنا';
+export const GROUP_ADMIN_MENU_LINE = '👑 *مشرف المجموعة:* `!لوحة` أو `/c` تضبط البوت هنا';
 /** Linha a mais no menu para quem cuida do bot. */
-export const OWNER_MENU_LINE = '🛠️ *المالك:* `!مالك` (لوحة) · `!مساعدة مالك` (كل الأوامر)';
+export const OWNER_MENU_LINE = '🛠️ *المالك:* `!مالك` أو `/o` (لوحة) · `!مساعدة مالك` (كل الأوامر)';
 
 /** Parte da ajuda que só aparece para quem cuida do bot (o próprio número do bot e o `ADMIN_NUMBERS`). */
 export const ADMIN_HELP_TEXT = [
   '🛠️ *أوامر المالك*',
-  '`!مالك` → لوحة: حالة البوت مع اختصارات',
-  '`!تحديث` → يبحث عن إصدار جديد ويثبّته · `!تحديث إيقاف`/`تشغيل` → التلقائي',
-  '`!أخطاء` → آخر الأخطاء · `!أخطاء a1b2c3` → تفاصيل خطأ واحد',
+  '`!مالك` أو `/o` → لوحة: حالة البوت مع اختصارات',
+  '`!تحديث` أو `/u` → يبحث عن إصدار جديد ويثبّته · `!تحديث إيقاف`/`تشغيل` → التلقائي',
+  '`!أخطاء` أو `/e` → آخر الأخطاء · `!أخطاء a1b2c3` → تفاصيل خطأ واحد',
   '',
   '*المجموعات* 👥',
-  '`!دخول https://chat.whatsapp.com/...` → أدخل المجموعة',
-  '`!مجموعات` → كل المجموعات التي أنا فيها، مع اختصارات',
-  '`!لوحة 3` · `!كتم 3` · `!تشغيل 3` · `!خروج 3` → المجموعة رقم 3 في القائمة',
+  '`!دخول` أو `/j` مع https://chat.whatsapp.com/... → أدخل المجموعة',
+  '`!مجموعات` أو `/g` → كل المجموعات التي أنا فيها، مع اختصارات',
+  '`!لوحة 3` `/c 3` · `!كتم 3` `/q 3` · `!تشغيل 3` `/a 3` · `!خروج 3` `/l 3` → المجموعة رقم 3',
   '`!كتم الكل` / `!تشغيل الكل`',
-  '`!مجموعات جديد مكتوم` / `نشط` → كيف تبدأ المجموعات الجديدة',
-  '`!مجموعات المالك يرد` / `صامت` → في المجموعات المكتومة، هل أرد عليك',
-  '`!خاص إيقاف` / `تشغيل` → المحادثات الخاصة',
+  '`!مجموعات` `/g` جديد مكتوم / نشط → كيف تبدأ المجموعات الجديدة',
+  '`!مجموعات` `/g` المالك يرد / صامت → في المجموعات المكتومة، هل أرد عليك',
+  '`!خاص` `/d` إيقاف / تشغيل → المحادثات الخاصة',
 ].join('\n');
 
 /** Comandos de texto dos adms do grupo (o !painel faz o mesmo tocando nas opções). */
 export const GROUP_ADMIN_HELP_TEXT = [
   '👑 *لِمشرفي المجموعة*',
-  '`!لوحة` → لوحة المجموعة: اضغط على خيارات الاستطلاع',
-  '`!كتم` / `!تشغيل` → أكتم أو أعود للرد هنا',
-  '`!مشرفين تشغيل` / `إيقاف` → المشرفون فقط يستخدمون البوت هنا',
-  '`!تلقائي تشغيل` / `إيقاف` → كل صورة أو GIF أو فيديو قصير يصبح ملصقًا',
-  '`!حزمة الاسم | المؤلف` → اسم الملصقات المصنوعة هنا · `!حزمة افتراضي` يعود للوضع العادي',
+  '`!لوحة` أو `/c` → لوحة المجموعة: اضغط على خيارات الاستطلاع',
+  '`!كتم` `/q` / `!تشغيل` `/a` → أكتم أو أعود للرد هنا',
+  '`!مشرفين` `/x` تشغيل / إيقاف → المشرفون فقط يستخدمون البوت هنا',
+  '`!تلقائي` `/t` تشغيل / إيقاف → كل صورة أو GIF أو فيديو قصير يصبح ملصقًا',
+  '`!حزمة` `/k` الاسم | المؤلف → اسم الملصقات المصنوعة هنا · `!حزمة افتراضي` يعود للوضع العادي',
 ].join('\n');
 
 /** Tópicos do "!ajuda <tópico>": os detalhes que não cabem no menu curto. */
 const HELP_TOPICS: Record<string, string> = {
+  atalhos: [
+    '⚡ *حرف واحد لكل أمر* (بالبادئة `!` أو `/`)',
+    '`m` بالصوت · `s` عادي · `v` فيديو · `p` صورة · `r` تسمية',
+    '`h` مساعدة · `c` لوحة · `q` كتم · `a` تشغيل · `x` مشرفين · `t` تلقائي · `k` حزمة',
+    '`g` مجموعات · `j` دخول · `l` خروج · `d` خاص · `o` مالك · `u` تحديث · `e` أخطاء',
+    '_مثال: `/m` مع فيديو يصنع ملصقًا بالصوت، و`!s` مع صورة يصنع ملصقًا عاديًا._',
+  ].join('\n'),
   link: [
     '🔗 *مباشرة من الرابط*',
     '`!ملصق https://youtu.be/...` → ملصق بالصوت',
@@ -156,6 +186,7 @@ const HELP_TOPICS: Record<string, string> = {
   dono: ADMIN_HELP_TEXT,
 };
 const TOPIC_ALIASES: Record<string, string> = {
+  'اختصارات': 'atalhos', 'أحرف': 'atalhos', 'حروف': 'atalhos', atalho: 'atalhos', atalhos: 'atalhos', aliases: 'atalhos',
   links: 'link', youtube: 'link', tiktok: 'link', instagram: 'link', x: 'link', twitter: 'link',
   tempo: 'trecho', corte: 'trecho', inteiro: 'trecho',
   vídeo: 'video', foto: 'video', mp4: 'video',
@@ -362,9 +393,10 @@ const SUGGESTABLE = ['!som', '!fig', '!video', '!foto', '!roubar', '!ajuda', '!m
  */
 export function suggestCommand(text: string): string | undefined {
   const first = text.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? '';
-  if (!/^![a-zà-ú]{2,15}$/.test(first) || ALIASES[first]) return undefined;
-  const close = SUGGESTABLE.filter(name => Math.abs(name.length - first.length) <= 1 && editDistance(first, name) === 1);
-  return close.length === 1 ? close[0] : undefined;
+  if (!/^[!/][a-zà-ú]{2,15}$/.test(first) || ALIASES[first]) return undefined;
+  const samePrefix = `!${first.slice(1)}`;
+  const close = SUGGESTABLE.filter(name => Math.abs(name.length - samePrefix.length) <= 1 && editDistance(samePrefix, name) === 1);
+  return close.length === 1 ? `${first[0]}${close[0]!.slice(1)}` : undefined;
 }
 
 /** `!som inteiro` mantém o quadro todo (com bordas transparentes); o padrão corta para preencher. */

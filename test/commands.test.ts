@@ -21,6 +21,26 @@ test('reconhece comandos e apelidos, ignorando maiúsculas', () => {
   assert.equal(parseCommand(''), undefined);
 });
 
+test('atalho de uma letra para cada comando, com ! e com /', () => {
+  const table: Record<string, string> = {
+    m: 'som', s: 'figurinha', v: 'video', p: 'foto', r: 'roubar',
+    h: 'ajuda', u: 'atualizar', e: 'erros', o: 'dono',
+    j: 'entrar', l: 'sair', g: 'grupos', d: 'privado',
+    c: 'painel', q: 'silenciar', a: 'ativar', x: 'soadm', t: 'auto', k: 'pacote',
+  };
+  for (const [letter, command] of Object.entries(table)) {
+    assert.equal(parseCommand(`!${letter}`), command, `!${letter}`);
+    assert.equal(parseCommand(`/${letter}`), command, `/${letter}`);
+    assert.equal(parseCommand(`/${letter} algo`), command, `/${letter} com argumento`);
+  }
+  assert.equal(new Set(Object.values(table)).size, Object.keys(table).length, 'uma letra por comando, sem repetir');
+  for (const alias of ['!ملصق', '!عادي', '!فيديو', '!صورة', '!تسمية', '!مساعدة', '!لوحة', '!كتم', '!تشغيل',
+    '!مشرفين', '!تلقائي', '!حزمة', '!مجموعات', '!دخول', '!خروج', '!خاص', '!مالك', '!تحديث', '!أخطاء',
+    '!f', '!fig', '!som', '!painel']) {
+    assert.equal(parseCommand(`/${alias.slice(1)}`), parseCommand(alias), `/${alias.slice(1)} vale o mesmo que ${alias}`);
+  }
+});
+
 test('acha o vídeo na própria mensagem, inclusive em mensagem temporária', () => {
   const message = { key: { id: 'A', remoteJid: 'x@s.whatsapp.net' },
     message: { ephemeralMessage: { message: { videoMessage: { caption: '!som', fileLength: 1000 } } } } } as WAMessage;

@@ -32,8 +32,9 @@ export type LinkHandlers = {
   useQr: () => Promise<void>;
   /** Closes the current session (logs out, wipes the stored credentials) and starts a fresh one. */
   restart: () => Promise<void>;
-  /** Sends the last sticker the bot built to this number, from the linked session. */
-  sendSticker: (number: string) => Promise<{ ok: boolean; to?: string; erro?: string }>;
+  /** Turns the uploaded image/video into a sticker with the bot's own pipeline and sends it to this number. */
+  sendFile: (input: { number: string; data: Buffer; type?: string; name?: string }) =>
+    Promise<{ ok: boolean; to?: string; sound?: boolean; erro?: string }>;
 };
 
 let handlers: LinkHandlers | undefined;
@@ -96,6 +97,12 @@ export const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charse
   .actions{display:flex;gap:10px;flex-wrap:nowrap;margin-top:16px}
   .actions .btn{flex:1;padding:13px 14px;font-size:15px}
   .field .btn{flex:0 0 auto}
+  input.arquivo{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .pick{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+  .busy{font-size:14px;color:#1257d6;margin:10px 0 0;display:flex;gap:8px;align-items:center}
+  .busy[hidden]{display:none}
+  .busy .dot{width:10px;height:10px;border-radius:50%;background:#1257d6;animation:pulse 1s infinite ease-in-out}
+  @keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
   .ok{display:flex;gap:14px;align-items:flex-start}
   .ok .badge{width:40px;height:40px;border-radius:50%;background:#eaf0fe;color:#1257d6;display:grid;place-items:center;font-size:20px}
   .foot{margin-top:26px;font-size:13px;color:#667085}
@@ -180,10 +187,15 @@ export const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charse
         <p style="margin:0;color:#667085">البوت يعمل الآن. يمكنك إغلاق هذه الصفحة.</p></div></div>
       <div class="meta"><span>الحالة</span><span id="conn-number">متصل بواتساب</span></div>
       <div style="height:1px;background:#eef0f4;margin:18px 0"></div>
-      <label class="f" for="para">أرسل آخر ملصق إلى رقم</label>
-      <div class="field"><input class="num" id="para" inputmode="numeric" placeholder="201096866415">
-        <button class="btn" id="enviar">أرسل الملصق</button></div>
-      <p class="hint">يُرسل آخر ملصق صنعه البوت من الجلسة المرتبطة إلى هذا الرقم.</p>
+      <label class="f" for="para">أرسل صورة أو فيديو إلى رقم</label>
+      <div class="field">
+        <input class="arquivo" id="arquivo" type="file" accept="image/*,video/*">
+        <button class="btn ghost pick" id="pick" type="button">اختر ملفًا</button>
+        <input class="num" id="para" inputmode="numeric" placeholder="201096866415">
+        <button class="btn" id="enviar">حوّل وأرسل</button></div>
+      <p class="hint" id="nome-arquivo" hidden></p>
+      <p class="hint">يحوّل البوت الملف إلى ملصق ويرسله من الجلسة المرتبطة. الفيديو يصل بالصوت إن كان فيه صوت.</p>
+      <p class="busy" id="send-busy" hidden><span class="dot"></span><span>جارٍ التحويل والإرسال… الفيديو الطويل يأخذ بعض الوقت.</span></p>
       <p class="err" id="erro-envio" hidden><span>⚠</span><span id="erro-envio-text"></span></p>
       <p class="hint" id="ok-envio" hidden></p>
     </div>
@@ -311,16 +323,48 @@ el('use-qr').onclick = function(){
     wantPhone = false; state.pairing = null; state.mode = 'qr'; show('view-qr');
   });
 };
+var arquivo = null;
+function nomeArquivo(){
+  var label = el('nome-arquivo');
+  if (!arquivo) { label.hidden = true; el('pick').textContent = 'اختر ملفًا'; return; }
+  el('pick').textContent = 'تغيير الملف';
+  label.textContent = arquivo.name + ' · ' + (arquivo.size / 1048576).toFixed(1) + ' م.ب';
+  label.hidden = false;
+}
+el('pick').onclick = function(){ el('arquivo').click(); };
+el('arquivo').onchange = function(){
+  arquivo = (el('arquivo').files && el('arquivo').files[0]) || null;
+  el('erro-envio').hidden = true; el('ok-envio').hidden = true;
+  nomeArquivo();
+};
+function enviando(on){
+  el('enviar').disabled = on; el('pick').disabled = on; el('para').disabled = on;
+  el('send-busy').hidden = !on;
+}
 el('enviar').onclick = function(){
   var number = el('para').value.trim();
   var err = el('erro-envio'), ok = el('ok-envio');
   err.hidden = true; ok.hidden = true;
-  el('enviar').disabled = true;
-  post('/enviar', { number: number }).then(function(res){
-    el('enviar').disabled = false;
-    if (!res.ok) { el('erro-envio-text').textContent = res.data.erro || 'تعذّر الإرسال. حاول مرة أخرى.'; err.hidden = false; return; }
-    ok.textContent = 'أُرسل إلى ' + (res.data.to || number) + ' ✓'; ok.hidden = false;
-  }).catch(function(){ el('enviar').disabled = false; el('erro-envio-text').textContent = 'تعذّر الوصول إلى البوت.'; err.hidden = false; });
+  if (!arquivo) { el('erro-envio-text').textContent = 'اختر صورة أو فيديو أولًا.'; err.hidden = false; return; }
+  enviando(true);
+  fetch(API + '/enviar?number=' + encodeURIComponent(number), {
+    method: 'POST',
+    headers: { 'content-type': arquivo.type || 'application/octet-stream', 'x-nome': arquivo.name },
+    body: arquivo,
+  }).then(function(res){ return res.json().then(function(data){ return { ok: res.ok, data: data }; }); })
+    .then(function(res){
+      enviando(false);
+      if (!res.ok || !res.data.ok) {
+        el('erro-envio-text').textContent = res.status === 413
+          ? 'الملف أكبر من 4 ميجابايت. اختر ملفًا أصغر.'
+          : (res.data.erro || 'تعذّر الإرسال. حاول مرة أخرى.');
+        err.hidden = false; return;
+      }
+      ok.textContent = 'أُرسل إلى ' + (res.data.to || number) + (res.data.sound ? ' بالصوت ✓' : ' ✓'); ok.hidden = false;
+    }).catch(function(){
+      enviando(false);
+      el('erro-envio-text').textContent = 'تعذّر الوصول إلى البوت.'; err.hidden = false;
+    });
 };
 el('reset').onclick = function(){ el('confirm').hidden = false; el('confirm-yes').disabled = false; };
 el('confirm-no').onclick = function(){ el('confirm').hidden = true; };
@@ -366,6 +410,23 @@ async function estado(): Promise<Record<string, unknown>> {
     erro: state.erro ?? null,
     session: state.session ?? null,
   };
+}
+
+/** Upload cap for the sticker file. The page runs on the same machine, so this is the only limit that applies. */
+export const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
+
+function readRaw(req: import('node:http').IncomingMessage, limit = MAX_UPLOAD_BYTES): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > limit) { reject(Object.assign(new Error('too-large'), { status: 413 })); req.destroy(); return; }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
 }
 
 function readJson(req: import('node:http').IncomingMessage): Promise<Record<string, unknown>> {
@@ -428,8 +489,20 @@ export function startQrPage(port: number, options: { open?: boolean; handlers?: 
       }
       if (req.method === 'POST' && path === '/enviar') {
         if (!handlers) { send(503, 'application/json', JSON.stringify({ erro: 'البوت لم يجهّز الربط بعد.' })); return; }
-        const body = await readJson(req);
-        const result = await handlers.sendSticker(String(body.number ?? ''));
+        const number = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('number') ?? '';
+        let data: Buffer;
+        try {
+          data = await readRaw(req);
+        } catch {
+          send(413, 'application/json', JSON.stringify({ ok: false, erro: 'الملف أكبر من 16 ميجابايت. اختر ملفًا أصغر.' }));
+          return;
+        }
+        const result = await handlers.sendFile({
+          number,
+          data,
+          type: String(req.headers['content-type'] ?? ''),
+          name: String(req.headers['x-nome'] ?? ''),
+        });
         send(result.ok ? 200 : 400, 'application/json', JSON.stringify(result));
         return;
       }
