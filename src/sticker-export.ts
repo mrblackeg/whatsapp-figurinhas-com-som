@@ -46,7 +46,7 @@ export function parseBackground(text: string): Background {
 
 function readSticker(webp: Buffer): WebpInfo {
   try { return inspectWebp(webp); }
-  catch { throw new ConversionError('هذا الملصق بصيغة لا أستطيع فتحها.', 'ARQUIVO-ILEGIVEL'); }
+  catch { throw new ConversionError('هذا الملصق بصيغة لا أستطيع فتحها.', 'ملف-مش-مقروء'); }
 }
 
 /** Dimensões pares (exigência do H.264), no máximo 512. */
@@ -65,7 +65,7 @@ function overBackground(background: Background, width: number, height: number, r
 
 async function assertAnimatedSupport(info: WebpInfo): Promise<void> {
   if (info.animated && !(await animatedWebpSupported()))
-    throw new ConversionError('هذا الملصق متحرك وFFmpeg على هذا الجهاز قديم جدًا لفتحه. أبلغ مَن يدير البوت.', 'FFMPEG-ANTIGO');
+    throw new ConversionError('هذا الملصق متحرك وFFmpeg على هذا الجهاز قديم جدًا لفتحه. أبلغ مَن يدير البوت.', 'تحويل-قديم');
 }
 
 const X264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p'];
@@ -114,7 +114,7 @@ export async function stickerToVideo(webp: Buffer, options: { audio?: Buffer; ba
       };
     } catch (error) {
       if (error instanceof ToolError && !/não foi encontrado/.test(error.message))
-        throw new ConversionError('لم أستطع تحويل هذا الملصق إلى فيديو.', 'FIGURINHA-VIDEO');
+        throw new ConversionError('لم أستطع تحويل هذا الملصق إلى فيديو.', 'ملصق-فيديو');
       throw error;
     }
   });
@@ -134,7 +134,7 @@ export async function stickerToImage(webp: Buffer, options: { background?: Backg
       return { image: await readFile(output), thumbnail: await thumbnailOf(output, dir), width, height };
     } catch (error) {
       if (error instanceof ToolError && !/não foi encontrado/.test(error.message))
-        throw new ConversionError('لم أستطع تحويل هذا الملصق إلى صورة.', 'FIGURINHA-FOTO');
+        throw new ConversionError('لم أستطع تحويل هذا الملصق إلى صورة.', 'ملصق-صورة');
       throw error;
     }
   });

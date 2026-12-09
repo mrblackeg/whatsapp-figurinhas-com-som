@@ -235,7 +235,7 @@ export async function sendSoundSticker(socket: WASocket, jid: string, input: Sou
 
   const message = generateWAMessageFromContent(jid, visual, { userJid: socket.user.id, quoted: input.quoted });
   const content = message.message as MarkedMessage | null | undefined;
-  if (!content?.stickerMessage || !message.key.id) throw new Error('Falha ao montar a mensagem.');
+  if (!content?.stickerMessage || !message.key.id) throw new Error('فشل تجهيز الرسالة.');
   content.stickerMessage.isAnimated = true;
   content[SOUND_STICKER_BYTES] = buildSoundStickerWrapper(content.stickerMessage, audioMessage);
 

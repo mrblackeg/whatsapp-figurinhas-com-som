@@ -528,7 +528,7 @@ export function startQrPage(port: number, options: { open?: boolean; handlers?: 
       if (req.method === 'GET' && (path === '/' || path === '/index.html')) { send(200, 'text/html; charset=utf-8', PAGE); return; }
       send(404, 'application/json', JSON.stringify({ erro: 'not found' }));
     } catch (error) {
-      log.warn('link page error', error instanceof Error ? error.message : String(error));
+      log.warn('مشكلة في صفحة الربط', error instanceof Error ? error.message : String(error));
       send(500, 'application/json', JSON.stringify({ erro: 'internal error' }));
     }
   });

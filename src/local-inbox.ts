@@ -50,7 +50,7 @@ export function loadOrCreateToken(dir: string): string {
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 function decodeBase64(value: unknown, field: string): Buffer | undefined {
   if (value === undefined || value === null || value === '') return undefined;
-  if (typeof value !== 'string') throw new InboxError(`"${field}" precisa ser texto em base64.`);
+  if (typeof value !== 'string') throw new InboxError(`"${field}" لازم يكون نص base64.`);
   const clean = value.replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
   if (!BASE64.test(clean)) throw new InboxError(`"${field}" ليس base64 صالحًا.`);
   return Buffer.from(clean, 'base64');
@@ -65,8 +65,8 @@ export function parseInboxBody(json: unknown): InboxSticker {
   if (!json || typeof json !== 'object') throw new InboxError('أرسل JSON فيه "webp" (base64).');
   const body = json as Record<string, unknown>;
   const webp = decodeBase64(body.webp, 'webp');
-  if (!webp?.length) throw new InboxError('Faltou a figurinha ("webp" em base64).');
-  if (!isWebp(webp)) throw new InboxError('A figurinha precisa ser um arquivo WebP.');
+  if (!webp?.length) throw new InboxError('الملصق ناقص ("webp" بصيغة base64).');
+  if (!isWebp(webp)) throw new InboxError('الملصق لازم يكون ملف WebP.');
   const audio = decodeBase64(body.audio, 'audio');
   return { webp, audio: audio?.length ? audio : undefined, pack: cleanName(body.pacote), publisher: cleanName(body.autor) };
 }
@@ -174,18 +174,18 @@ export function startLocalInbox(options: LocalInboxOptions): Server {
     }
     if (req.method === 'GET' && path === '/estado') { reply(200, { ok: true, online: options.online() }); return; }
     try {
-      if (req.method !== 'POST' || (path !== '/figurinha' && path !== '/arquivo')) throw new InboxError('Use POST /figurinha ou POST /arquivo.', 404);
+      if (req.method !== 'POST' || (path !== '/figurinha' && path !== '/arquivo')) throw new InboxError('استخدم POST /figurinha أو POST /arquivo.', 404);
       if (!options.online()) throw new InboxError('البوت غير متصل بواتساب بعد. حاول بعد قليل.', 503);
       let result: InboxResult;
       if (path === '/figurinha') {
         const raw = await readBody(req, MAX_BODY_BYTES);
         let json: unknown;
-        try { json = JSON.parse(raw.toString('utf8')); } catch { throw new InboxError('O corpo precisa ser JSON.'); }
+        try { json = JSON.parse(raw.toString('utf8')); } catch { throw new InboxError('البيانات لازم تكون JSON.'); }
         const sticker = parseInboxBody(json);
         result = await inOrder(() => options.handle(sticker));
       } else {
         const data = await readBody(req, options.maxFileBytes);
-        if (!data.length) throw new InboxError('O arquivo veio vazio.');
+        if (!data.length) throw new InboxError('الملف وصل فاضي.');
         let name = 'arquivo';
         try { name = decodeURIComponent(String(req.headers['x-nome'] ?? 'arquivo')).replace(/[\u0000-\u001f]/g, '').slice(0, 120) || name; } catch { /* nome estranho */ }
         const fit = new URL(req.url ?? '/', 'http://x').searchParams.get('ajuste') === 'inteiro' ? 'inteiro' : 'cortar';
@@ -196,7 +196,7 @@ export function startLocalInbox(options: LocalInboxOptions): Server {
     } catch (error) {
       if (error instanceof InboxError) { reply(error.status, { ok: false, erro: error.message }); return; }
       options.onError?.(error);
-      reply(500, { ok: false, erro: error instanceof Error ? error.message : 'Falha ao mandar a figurinha.' });
+      reply(500, { ok: false, erro: error instanceof Error ? error.message : 'فشل إرسال الملصق.' });
     }
   });
   server.listen(options.port, bindHost());

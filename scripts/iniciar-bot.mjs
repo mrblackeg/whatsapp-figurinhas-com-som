@@ -45,7 +45,7 @@ function run(command, args, options = {}) {
 }
 
 function installDependencies() {
-  say('versao', 'Instalando as dependências da versão nova...');
+  say('versao', 'بثبّت حزم النسخة الجديدة...');
   // No Termux (Android) os pacotes opcionais com código nativo (canvas, sharp) não compilam; o bot não precisa deles.
   const termux = process.platform === 'android' || !!process.env.TERMUX_VERSION;
   const args = ['ci', '--no-audit', '--no-fund', ...(termux ? ['--omit=peer', '--ignore-scripts'] : [])];
@@ -73,7 +73,7 @@ let install = process.argv.includes('--instalar');
 let reopened = install ? 'atualizacao' : '';
 for (;;) {
   if (install && (await installDependencies()) !== 0)
-    say('erro', 'Não consegui instalar as dependências novas. Se o bot não abrir, confira a internet e rode "npm install".', process.stderr);
+    say('erro', 'مقدرتش أثبّت الحزم الجديدة. لو البوت مافتحش، اتأكد من النت واكتب "npm install".', process.stderr);
   install = false;
   // Sem .env, o bot usa os padrões (sem o aviso ".env not found" do Node).
   const envFile = existsSync(join(ROOT, '.env')) ? ['--env-file=.env'] : [];
@@ -83,7 +83,7 @@ for (;;) {
   if (code === RESTART || code === RESTART_INSTALL) {
     install = code === RESTART_INSTALL;
     reopened = 'atualizacao';
-    say('versao', 'Abrindo o bot com a versão nova...');
+    say('versao', 'بفتح البوت على النسخة الجديدة...');
     continue;
   }
   if (stopping || code === 0 || code === FATAL || code === WINDOWS_CTRL_C) process.exit(code);
@@ -93,13 +93,13 @@ for (;;) {
   crashes.push(now);
   while (crashes.length && crashes[0] < now - CRASH_WINDOW_MS) crashes.shift();
   if (crashes.length >= MAX_CRASHES) {
-    say('erro', `O bot caiu ${crashes.length} vezes em 10 minutos, então parei de reabrir para o erro ficar na tela.\n` +
-      'Veja a mensagem acima (e os detalhes em dados/erros.jsonl). Depois de resolver, abra o bot de novo.', process.stderr);
+    say('erro', `البوت وقع ${crashes.length} مرات في 10 دقايق، فبطلت أعيد فتحه عشان الخطأ يفضل على الشاشة.\n` +
+      'بص على الرسالة اللي فوق (والتفاصيل في dados/erros.jsonl). بعد ما تحلّها، افتح البوت تاني.', process.stderr);
     process.exit(code);
   }
   const seconds = Math.min(30, 2 ** crashes.length);
-  say('erro', `O bot fechou com erro (código ${code}). Reabrindo em ${seconds} s...\n` +
-    `Queda ${crashes.length} de ${MAX_CRASHES} permitidas em 10 minutos. Os pedidos pela metade serão retomados.`, process.stderr);
+  say('erro', `البوت قفل بخطأ (كود ${code}). هعيد فتحه بعد ${seconds} ث...\n` +
+    `وقعة ${crashes.length} من ${MAX_CRASHES} مسموحة في 10 دقايق. الطلبات الناقصة هتكمّل.`, process.stderr);
   await pause(seconds * 1000);
   if (stopping) process.exit(code);
   reopened = 'queda';

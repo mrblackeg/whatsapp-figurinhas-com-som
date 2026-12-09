@@ -7,22 +7,22 @@ param([switch]$Ligar, [switch]$Desligar, [switch]$SemPausa)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $raiz = Split-Path -Parent $PSScriptRoot
-$atalho = Join-Path ([Environment]::GetFolderPath('Startup')) 'Bot de figurinhas com som.lnk'
+$atalho = Join-Path ([Environment]::GetFolderPath('Startup')) 'بوت ملصقات بالصوت.lnk'
 $existe = Test-Path -LiteralPath $atalho
 
 if ($Desligar -or ($existe -and -not $Ligar)) {
   if ($existe) { Remove-Item -LiteralPath $atalho -Force }
-  Write-Host "`nPronto: o bot NÃO vai mais ligar sozinho com o Windows." -ForegroundColor Yellow
-  Write-Host 'Para ligar de novo, dê dois cliques no LIGAR-COM-O-WINDOWS.bat.'
+  Write-Host "`nتم: البوت مش هيفتح لوحده مع ويندوز تاني." -ForegroundColor Yellow
+  Write-Host 'عشان ترجّعه، دوس دبل كليك على LIGAR-COM-O-WINDOWS.bat.'
 } else {
   $shell = New-Object -ComObject WScript.Shell
   $link = $shell.CreateShortcut($atalho)
   $link.TargetPath = Join-Path $raiz 'INICIAR-WINDOWS.bat'
   $link.WorkingDirectory = $raiz
   $link.WindowStyle = 7  # minimizado
-  $link.Description = 'Liga o bot de figurinhas com som para WhatsApp'
+  $link.Description = 'بيشغّل بوت ملصقات بالصوت لواتساب'
   $link.Save()
-  Write-Host "`nPronto: o bot vai ligar sozinho (minimizado na barra de tarefas) toda vez que você entrar no Windows." -ForegroundColor Green
-  Write-Host 'Para desfazer, dê dois cliques no LIGAR-COM-O-WINDOWS.bat de novo.'
+  Write-Host "`nتم: البوت هيفتح لوحده (مصغّر في شريط المهام) كل مرة تدخل ويندوز." -ForegroundColor Green
+  Write-Host 'عشان تلغي، دوس دبل كليك على LIGAR-COM-O-WINDOWS.bat تاني.'
 }
-if (-not $SemPausa) { Read-Host "`nAperte Enter para fechar" | Out-Null }
+if (-not $SemPausa) { Read-Host "`nاضغط Enter عشان تقفل" | Out-Null }
