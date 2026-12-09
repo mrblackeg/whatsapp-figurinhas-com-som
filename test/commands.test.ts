@@ -85,6 +85,15 @@ test('trecho: lê início e intervalo em vários formatos', async () => {
   assert.deepEqual(parseClip('!som 0:42 https://youtu.be/x'), { start: 42 });
   assert.deepEqual(parseClip('!som https://youtu.be/x 1:00-1:06'), { start: 60, seconds: 6 });
   assert.deepEqual(parseClip('!som inteiro 0:10'), { start: 10 });
+  // Intervalo com espaço (o jeito que ele pediu: "0:00 0:30"), com a palavra no meio ou com a barra.
+  assert.deepEqual(parseClip('!ملصق 0:00 0:30 https://vt.tiktok.com/ZSGRp5xyK'), { start: 0, seconds: 30 });
+  assert.deepEqual(parseClip('!ملصق https://vt.tiktok.com/ZSGRp5xyK 0:05 0:15'), { start: 5, seconds: 10 });
+  assert.deepEqual(parseClip('!ملصق 0:05 إلى 0:15'), { start: 5, seconds: 10 });
+  assert.deepEqual(parseClip('!ملصق 0:05 - 0:15'), { start: 5, seconds: 10 });
+  assert.deepEqual(parseClip('!ملصق ٠:٠٥ ٠:١٥'), { start: 5, seconds: 10 });
+  assert.deepEqual(parseClip('!ملصق 0:00 30'), { start: 0, seconds: 30 });
+  assert.deepEqual(parseClip('!ملصق 0:42 المقطع 2'), { start: 42 }, 'número solto depois não vira fim do trecho');
+  assert.ok('error' in (parseClip('!ملصق 0:50 0:40') as object));
   assert.equal(parseClip('!som https://youtu.be/x'), undefined);
   assert.equal(parseClip('!som inteiro'), undefined);
   assert.ok('error' in (parseClip('!som 0:50-0:40') as object));

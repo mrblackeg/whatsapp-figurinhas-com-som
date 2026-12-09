@@ -102,6 +102,7 @@ export const HELP_TEXT = [
   '🔊 *ملصقات بالصوت*',
   '',
   '🎬 `!ملصق` أو `/m` → فيديو أو GIF يصبح ملصقًا *بالصوت*',
+  '🔗 `!ملصق 0:00 0:30` مع رابط تيك توك أو يوتيوب → ينزّل المقطع ويصنع منه ملصقًا',
   '🖼️ `!عادي` أو `/s` → صورة أو فيديو أو GIF يصبح ملصقًا',
   '🔁 `!فيديو` `/v` · `!صورة` `/p` → الملصق يصبح فيديو أو صورة',
   '✏️ `!تسمية` `/r` الاسم → يغيّر اسم الملصق',
@@ -154,16 +155,18 @@ const HELP_TOPICS: Record<string, string> = {
   ].join('\n'),
   link: [
     '🔗 *مباشرة من الرابط*',
-    '`!ملصق https://youtu.be/...` → ملصق بالصوت',
+    '`!ملصق https://vm.tiktok.com/...` → ملصق بالصوت من تيك توك',
+    '`!ملصق 0:00 0:30 https://vm.tiktok.com/...` → ينزّل أول 30 ثانية فقط ويصنع منها ملصقًا',
     '`!عادي https://www.tiktok.com/...` → ملصق عادي',
-    '_يعمل مع YouTube و TikTok و Instagram و X (Twitter). ويمكن أيضًا الرد على رسالة فيها الرابط._',
-    '_من رابط بدون تحديد نهاية المقطع: 10 ثوانٍ. ورابط YouTube فيه ?t= يبدأ من النقطة الصحيحة._',
+    '_يعمل مع TikTok و YouTube و Instagram و X (Twitter). ويمكن أيضًا الرد على رسالة فيها الرابط._',
+    '_بدون تحديد نهاية المقطع: 10 ثوانٍ. وإذا كان الفيديو كبيرًا يُنزَّل المقطع المطلوب فقط._',
   ].join('\n'),
   trecho: [
     '✂️ *اختيار المقطع*',
     '`!ملصق 0:42` → يبدأ عند 0:42',
-    '`!ملصق 0:42-1:05` → هذا المقطع فقط (حتى 30 ثانية بالصوت، 10 بدون صوت)',
-    '_ينطبق على الفيديو المرسل وعلى الرابط. الصيغ: 42 · 42s · 0:42 · 1:02:03._',
+    '`!ملصق 0:42 1:05` → من 0:42 إلى 1:05 (حتى 30 ثانية بالصوت، 10 بدون صوت)',
+    '`!ملصق 0:42-1:05` · `!ملصق 0:42 إلى 1:05` → نفس الشيء',
+    '_ينطبق على الفيديو المرسل وعلى الرابط. الصيغ: 42 · 42s · 0:42 · 1:02:03 · ٠:٤٢._',
     '',
     '🔲 *الصورة كاملة*',
     '`!ملصق كامل` أو `!عادي كامل` → لا يقطع الأطراف',
@@ -306,20 +309,39 @@ export function formatTime(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
 }
 
+/** Um horário do trecho: "42", "42s", "0:42", "1:02:03" e, junto, o intervalo num só pedaço ("0:42-0:47"). */
+const TIME_LIKE = /^\d[\d:.,s]*(?:-\d[\d:.,s]*)?$/i;
+
+/** Palavras que ficam entre o início e o fim do trecho: "0:42 إلى 0:47", "0:42 to 0:47". */
+const CLIP_SEPARATORS = new Set(['-', '–', '—', '..', '...', '→', '>', 'to', 'ate', 'até', 'إلى', 'الى', 'ل', 'لـ', 'حتى']);
+
+/** Dígitos árabes (٠١٢…) e persas (۰۱۲…) viram dígitos comuns, para a leitura ser uma só. */
+export function westernDigits(text: string): string {
+  return text.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) - (d >= '۰' ? 0x06f0 : 0x0660)));
+}
+
 /**
- * Lê o trecho pedido depois do comando: "0:42" (início) ou "0:42-0:47" (início e fim).
- * Ignora links e o "inteiro". Devolve uma mensagem de erro se o tempo estiver errado.
+ * Lê o trecho pedido depois do comando: "0:42" (início) ou "0:42-0:47" / "0:42 0:47" / "0:42 إلى 0:47"
+ * (início e fim). Ignora links e o "inteiro". Devolve uma mensagem de erro se o tempo estiver errado.
  */
 export function parseClip(text: string): Clip | { error: string } | undefined {
-  const tokens = text.split(/\s+/).slice(1).filter(t => t && !/^https?:\/\//i.test(t) && !/^!?inteiro$/i.test(t));
-  const timeLike = tokens.find(t => /^\d[\d:.,s]*(?:-\d[\d:.,s]*)?$/i.test(t));
-  if (!timeLike) return undefined;
-  const [from, to] = timeLike.split('-');
+  const tokens = westernDigits(text).split(/\s+/).slice(1).filter(t => t && !/^https?:\/\//i.test(t) && !/^!?inteiro$/i.test(t));
+  const at = tokens.findIndex(t => TIME_LIKE.test(t));
+  if (at < 0) return undefined;
+  const timeLike = tokens[at]!;
+  const [from, inlineTo] = timeLike.split('-');
+  // Fim do trecho: no mesmo pedaço ("0:42-0:47") ou logo depois, com ou sem a palavra do meio ("0:42 إلى 0:47").
+  let to = inlineTo;
+  if (to === undefined) {
+    let next = at + 1;
+    if (tokens[next] && CLIP_SEPARATORS.has(tokens[next]!.toLowerCase())) next++;
+    if (tokens[next] && TIME_LIKE.test(tokens[next]!)) to = tokens[next]!;
+  }
   const start = parseTime(from!);
-  if (start === undefined) return { error: `لم أفهم الوقت "${timeLike}". استخدم هكذا: *!ملصق 0:42* أو *!ملصق 0:42-0:47*.` };
+  if (start === undefined) return { error: `لم أفهم الوقت "${timeLike}". استخدم هكذا: *!ملصق 0:42* أو *!ملصق 0:42 0:47*.` };
   if (to === undefined) return { start };
   const end = parseTime(to);
-  if (end === undefined || end <= start) return { error: `نهاية المقطع يجب أن تأتي بعد بدايته. مثال: *!ملصق 0:42-0:47*.` };
+  if (end === undefined || end <= start) return { error: `نهاية المقطع يجب أن تأتي بعد بدايته. مثال: *!ملصق 0:42 0:47*.` };
   return { start, seconds: end - start };
 }
 

@@ -373,7 +373,7 @@ async function linkDownload(link: FoundLink, maxBytes: number, clip: LinkClip) {
 function clipNotice(result: StickerResult, startOffset: number, explicit: boolean): string | undefined {
   const start = startOffset + (result.startSeconds ?? 0);
   const end = start + (result.clipSeconds ?? result.durationMs / 1000);
-  if (explicit || start > 0) return `Usei o trecho de ${formatTime(start)} a ${formatTime(end)}.`;
+  if (explicit || start > 0) return `استخدمت المقطع من ${formatTime(start)} إلى ${formatTime(end)}.`;
   if (result.trimmed) return `استخدمت أول ${Math.round(end - start)} ثانية فقط. لمقطع آخر أرسل مثلًا *!ملصق 0:42*` +
     (end - start < MAX_SOUND_SECONDS - 0.5 ? `؛ ولمدة أطول (حتى ${MAX_SOUND_SECONDS} ثانية بالصوت): *!ملصق 0:42-1:05*.` : '.');
   return undefined;
