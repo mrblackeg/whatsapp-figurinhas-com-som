@@ -86,7 +86,7 @@ function Extrair-Zip($zip, $destino) {
 $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64'
 # Node.js LTS portátil, de nodejs.org, conferido pelo SHASUMS256.txt de lá.
 function Baixar-Node-Portatil {
-  Escrever-Aviso 'Baixando o Node.js de nodejs.org...'
+  Escrever-Aviso 'بنزّل Node.js من nodejs.org...'
   New-Item -ItemType Directory -Force $Ferramentas | Out-Null
   $plataforma = if ($Arm) { 'win-arm64' } else { 'win-x64' }
   $lts = (Baixar-Texto 'https://nodejs.org/dist/index.json' | ConvertFrom-Json) |
@@ -148,7 +148,7 @@ Write-Host '   ملصقات بالصوت لواتساب' -ForegroundColor Green
 Write-Host '=============================================' -ForegroundColor Green
 
 # 1. Node.js 22.12+
-Escrever-Passo 'Conferindo o Node.js'
+Escrever-Passo 'بشوف Node.js'
 $minimo = [version]'22.12.0'
 $versao = Versao-Node
 if (-not $versao -or $versao -lt $minimo) {
@@ -166,7 +166,7 @@ if (-not $versao -or $versao -lt $minimo) {
 Escrever-Ok "Node.js $versao"
 
 # 2. FFmpeg com os encoders necessários
-Escrever-Passo 'Conferindo o FFmpeg'
+Escrever-Passo 'بشوف FFmpeg'
 function FFmpeg-Completo {
   if (-not (Tem-Comando 'ffmpeg') -or -not (Tem-Comando 'ffprobe')) { return $false }
   $encoders = (ffmpeg -hide_banner -encoders 2>$null) -join "`n"
@@ -181,7 +181,7 @@ if (-not (FFmpeg-Completo)) {
     Parar-Com-Erro "FFmpeg مابقاش متاح. اقفل النافذة دي وافتح INICIAR-WINDOWS.bat تاني (ويندوز ساعات مابيشوفش البرامج الجديدة غير في نافذة جديدة)."
   }
 }
-Escrever-Ok 'FFmpeg completo'
+Escrever-Ok 'FFmpeg كامل'
 
 # 2b. yt-dlp (opcional): reserva para links do Instagram e do YouTube que os baixadores simples não conseguem.
 # Fica velho rápido (os sites mudam), então é atualizado a cada abertura: -U no executável, pip se veio pelo pip.
@@ -196,10 +196,10 @@ if (-not (Tem-Comando 'yt-dlp')) {
   cmd /c 'yt-dlp -U >nul 2>&1'
   if ($LASTEXITCODE -ne 0 -and (Tem-Comando 'python')) { cmd /c 'python -m pip install -q -U yt-dlp >nul 2>&1' }
 }
-if (Tem-Comando 'yt-dlp') { Escrever-Ok 'yt-dlp موجود' } else { Escrever-Aviso 'Sem o yt-dlp (opcional): links do Instagram e alguns do YouTube podem falhar.' }
+if (Tem-Comando 'yt-dlp') { Escrever-Ok 'yt-dlp موجود' } else { Escrever-Aviso 'من غير yt-dlp (اختياري): لينكات إنستجرام وبعض لينكات يوتيوب ممكن تفشل.' }
 
 # 3. Dependências do projeto
-Escrever-Passo 'Instalando as dependências do bot'
+Escrever-Passo 'بثبّت حزم البوت'
 $precisaInstalar = -not (Test-Path 'node_modules') -or
   ((Get-Item 'package-lock.json').LastWriteTime -gt (Get-Item 'node_modules').LastWriteTime)
 if ($precisaInstalar) {
@@ -207,10 +207,10 @@ if ($precisaInstalar) {
   if ($LASTEXITCODE -ne 0) { Parar-Com-Erro 'تثبيت الحزم فشل. اتأكد من النت وشغّله تاني.' }
   (Get-Item 'node_modules').LastWriteTime = Get-Date
 }
-Escrever-Ok 'dependências prontas'
+Escrever-Ok 'الحزم جاهزة'
 
 # 4. Configuração
-Escrever-Passo 'Conferindo a configuração (.env)'
+Escrever-Passo 'بشوف الإعدادات (.env)'
 if (-not (Test-Path '.env')) {
   Copy-Item '.env.example' '.env'
   if (-not $SoPreparar) {
@@ -228,7 +228,7 @@ if (-not (Test-Path '.env')) {
 if ($SoPreparar) { Escrever-Ok 'كله جاهز (وضع -SoPreparar: البوت ماشتغلش)'; exit 0 }
 
 # 5. Ligar o bot
-Escrever-Passo 'Ligando o bot'
+Escrever-Passo 'بشغّل البوت'
 if (-not (Test-Path 'sessao\creds.json')) {
   Write-Host '   أول مرة المتصفح هيفتح برمز QR.' -ForegroundColor White
   Write-Host '   على موبايل البوت: واتساب > الإعدادات > الأجهزة المرتبطة > ربط جهاز.' -ForegroundColor White

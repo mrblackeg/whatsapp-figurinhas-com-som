@@ -45,7 +45,7 @@ function run(command, args, options = {}) {
 }
 
 function installDependencies() {
-  say('versao', 'Instalando as dependências da versão nova...');
+  say('versao', 'بثبّت حزم النسخة الجديدة...');
   // No Termux (Android) os pacotes opcionais com código nativo (canvas, sharp) não compilam; o bot não precisa deles.
   const termux = process.platform === 'android' || !!process.env.TERMUX_VERSION;
   const args = ['ci', '--no-audit', '--no-fund', ...(termux ? ['--omit=peer', '--ignore-scripts'] : [])];
