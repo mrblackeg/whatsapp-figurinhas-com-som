@@ -4,7 +4,7 @@ import { createAnimatedSticker, createStaticSticker } from '../src/convert.js';
 import { inspectWebp, readStickerMetadata } from '../src/webp.js';
 import { syntheticImage, syntheticVideo } from './helpers.js';
 
-const META = { packName: 'Criada por Dexter', publisher: '' };
+const META = { packName: 'حوده حمودي💋', publisher: '' };
 
 function checkMetadata(webp: Buffer) {
   const vp8x = webp.indexOf('VP8X', 12, 'ascii');
@@ -14,7 +14,7 @@ function checkMetadata(webp: Buffer) {
   assert.equal(info.width, 512);
   assert.equal(info.height, 512);
   const meta = readStickerMetadata(webp);
-  assert.equal(meta?.['sticker-pack-name'], 'Criada por Dexter');
+  assert.equal(meta?.['sticker-pack-name'], 'حوده حمودي💋');
   assert.equal(meta?.['sticker-pack-publisher'], '');
   assert.equal(typeof meta?.['sticker-pack-id'], 'string');
 }

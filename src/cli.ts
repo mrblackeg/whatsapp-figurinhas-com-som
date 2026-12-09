@@ -7,6 +7,7 @@ import { basename, extname, join } from 'node:path';
 import { choppyNotice, formatTime, parseClip } from './commands.js';
 import { createAnimatedSticker } from './convert.js';
 import { checkTools } from './ffmpeg.js';
+import { defaultStickerMeta } from './sticker-meta.js';
 
 const args = process.argv.slice(2);
 const trechoIndex = args.indexOf('--trecho');
@@ -22,7 +23,7 @@ const started = performance.now();
 const result = await createAnimatedSticker(await readFile(file), {
   withAudio: true,
   fit: args.includes('--inteiro') ? 'inteiro' : 'cortar',
-  meta: { packName: process.env.STICKER_PACK_NAME ?? 'حمودي💋' },
+  meta: { packName: defaultStickerMeta().packName },
   startSeconds: clip?.start, maxSeconds: clip?.seconds,
 });
 const name = basename(file, extname(file));

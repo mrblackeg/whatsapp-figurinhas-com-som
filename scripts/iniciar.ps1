@@ -214,7 +214,7 @@ Escrever-Passo 'Conferindo a configuração (.env)'
 if (-not (Test-Path '.env')) {
   Copy-Item '.env.example' '.env'
   if (-not $SoPreparar) {
-    $nome = Read-Host '   Nome que vai aparecer nas figurinhas (Enter para "Criada por Dexter")'
+    $nome = Read-Host '   Nome que vai aparecer nas figurinhas (Enter para "حوده حمودي💋")'
     if ($nome.Trim()) {
       $conteudo = (Get-Content '.env' -Raw -Encoding UTF8) -replace '(?m)^STICKER_PACK_NAME=.*$', "STICKER_PACK_NAME=$($nome.Trim())"
       [IO.File]::WriteAllText((Join-Path (Get-Location) '.env'), $conteudo, (New-Object System.Text.UTF8Encoding $false))
