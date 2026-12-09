@@ -27,6 +27,7 @@ import {
 import { checkTools, ConversionError, ffmpegVersion } from './ffmpeg.js';
 import { downloadFromLink, LinkError, PLATFORM_NAME, youtubeStart, type FoundLink, type LinkClip } from './link-download.js';
 import { FloodGuard, Pacer, RateLimiter } from './limits.js';
+import { CHECK_MS as WATCHDOG_CHECK_MS, IDLE_MINUTES as WATCHDOG_IDLE_MINUTES, watchdogAction } from './watchdog.js';
 import { PendingStore, slimMessage, type PendingJob } from './pending.js';
 import { FairQueue, TimeoutError, withTimeout, type AddResult, type RefusalReason } from './queue.js';
 import { clearPairing, markConnected, normalizePairingNumber, resetLinkState, setLinkMode, setPairing, setQr, setSessionInfo, startQrPage,
@@ -105,6 +106,13 @@ let tooOldInARow = 0;
 /** Código com que o WhatsApp recusa uma versão velha do WhatsApp Web ("client too old"). */
 const CLIENT_TOO_OLD = 405;
 let reconnectTimer: NodeJS.Timeout | undefined;
+/** Último evento de qualquer tipo vindo do WhatsApp: o vigia usa isto para notar que o bot ficou mudo. */
+let lastEventAt = Date.now();
+/** Reaberturas seguidas sem nenhum evento entre elas (o problema é a sessão, não a rede). */
+let silentReconnects = 0;
+/** Conexão descartada pelo vigia: o handler de close dela não deve reagendar nada. */
+let discardedSocket: WASocket | undefined;
+let watchdogTimer: NodeJS.Timeout | undefined;
 let updateTimer: NodeJS.Timeout | undefined;
 let stopping = false;
 /** Baixando uma versão nova: pedidos novos esperam o bot reabrir. */
@@ -875,10 +883,39 @@ const WINDOW_HELP = [
 
 const row = (name: string, value: string) => `*${name}*${' '.repeat(Math.max(1, 13 - name.length))}${value}`;
 
+/**
+ * Vigia: a cada minuto confere se o socket, que se diz aberto, continua recebendo. Sem isso o bot pode ficar
+ * "متصل" e mudo para sempre: sessão que envelheceu, aparelho desvinculado no celular, rede que caiu sem avisar.
+ * Depois de algumas reaberturas sem nenhum evento, o problema é a sessão e o aviso é para ler um QR novo.
+ */
+function startWatchdog(): void {
+  if (watchdogTimer) return;
+  watchdogTimer = setInterval(() => {
+    const action = watchdogAction({ online, lastEventAt, silentReconnects }, Date.now(), WATCHDOG_IDLE_MINUTES * 60_000);
+    if (action === 'ok') return;
+    const idle = Math.round((Date.now() - lastEventAt) / 60_000);
+    if (action === 'repair') {
+      log.fail('البوت لا يستقبل شيئًا من واتساب', `آخر حدث منذ ${idle} دقيقة، بعد ${silentReconnects} محاولات إعادة فتح`);
+      lines('الجهاز المرتبط لم يعد يستقبل رسائل. أعد الربط: اضغط «جلسة جديدة» في الصفحة (http://127.0.0.1:3999)\n' +
+        'أو احذف مجلد الجلسة وأعد التشغيل، ثم امسح رمز QR من هاتف رقم البوت.');
+      silentReconnects = 0;
+      return;
+    }
+    silentReconnects++;
+    log.warn('أعيد فتح الاتصال', `لم يصل أي حدث من واتساب منذ ${idle} دقيقة`);
+    const dead = socket;
+    discardedSocket = dead;
+    connect().catch(error => logError('فشل إعادة الفتح من المراقب', error, technicalText(error)));
+    try { dead?.end(undefined); } catch { /* a conexão já tinha caído */ }
+  }, WATCHDOG_CHECK_MS);
+  watchdogTimer.unref?.();
+}
+
 /** Resumo do "status": tudo que não precisa ficar o tempo todo na tela. */
 function statusText(): string {
   return [
     row('الاتصال', `${online ? 'متصل' : 'يعيد الاتصال'} · مفتوح منذ ${formatAge(Math.round((Date.now() - stats.since) / 1000))}`),
+    row('آخر حدث', online ? `منذ ${formatAge(Math.round((Date.now() - lastEventAt) / 1000))}` : 'لا يوجد اتصال'),
     row('المنجَز', `${stats.stickers} ملصق · ${stats.failures} خطأ منذ التشغيل`),
     row('الطابور', `${queue.runningCount} قيد التنفيذ · ${queue.waitingCount} في الانتظار · حتى ${MAX_PARALLEL} معًا، ${MAX_PENDING} إجمالًا`),
     row('من يستخدمه', `${ALLOWED.size ? `${ALLOWED_LIST.length} رقمًا من ALLOWED_NUMBERS` : 'أي شخص'}` +
@@ -956,6 +993,7 @@ async function onMessage(message: WAMessage): Promise<void> {
   const jid = message.key.remoteJid!;
   if (!command) {
     if (isGroupJid(jid)) await maybeAutoSticker(message, sentAt);
+    else await maybeLinkHint(message);
     await maybeSuggest(message, text);
     // Sem comando o bot fica calado de propósito: dizer isso no log evita "o bot não responde" sem pista nenhuma.
     if (!isGroupJid(jid)) log.info('رسالة بلا أمر', `${await who(message).catch(() => 'contato')} · لم أرد: الرسالة لا تحمل أمرًا (مثل !ملصق)`);
@@ -1061,6 +1099,19 @@ async function silenceReason(message: WAMessage, command: Command, person: strin
 }
 
 /** "!fgi" → "Quis dizer !fig?" (só onde o bot responde, e no máximo uma vez a cada 2 min por pessoa). */
+/**
+ * No privado, um link sem comando quase sempre é alguém tentando fazer figurinha. Antes, a mensagem era
+ * descartada em silêncio e parecia que o bot estava fora do ar. Diz como se faz, uma vez a cada 2 minutos.
+ */
+async function maybeLinkHint(message: WAMessage): Promise<void> {
+  if (!findMessageLink(message)) return;
+  if (!firstTime(message) || !(await allowed(message))) return;
+  const person = personOf(message);
+  if (floodGuard.pausedUntil(`p:${person}`) || floodGuard.pausedUntil(`g:${message.key.remoteJid}`)) return;
+  await notice(message, `link-sem-comando|${person}`,
+    'لو عايز ملصق من الرابط ده، اكتب الأمر قبله أو بعده:\n*!ملصق 0:00 0:30 <الرابط>* بالصوت، أو *!عادي <الرابط>* بدون صوت.');
+}
+
 async function maybeSuggest(message: WAMessage, text: string): Promise<void> {
   const suggestion = text.startsWith('!') ? suggestCommand(text) : undefined;
   if (!suggestion || !firstTime(message) || !(await allowed(message))) return;
@@ -2025,6 +2076,9 @@ async function connect(pairNumber?: string): Promise<void> {
     if (connection === 'open') {
       reconnectAttempt = 0;
       tooOldInARow = 0;
+      discardedSocket = undefined;
+      lastEventAt = Date.now();
+      silentReconnects = 0;
       markConnected();
       sessionRegistered = true;
       online = true;
@@ -2036,10 +2090,11 @@ async function connect(pairNumber?: string): Promise<void> {
       }
       scheduleUpdates();
       listenTerminal();
+      startWatchdog();
       resumePending();
       void adoptGroups();
     }
-    if (connection === 'close' && !stopping && socket === current) {
+    if (connection === 'close' && !stopping && socket === current && current !== discardedSocket) {
       const status = (lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
       // Problemas que reabrir não resolve: registra e sai com código 1 (o inicializador não reabre).
       // Sem sessão registrada, "loggedOut" é o WhatsApp recusando o número digitado: o bot continua vivo
@@ -2086,6 +2141,11 @@ async function connect(pairNumber?: string): Promise<void> {
     }
   });
   // Grupos: o bot entrou num grupo novo (alguém o adicionou, ou !entrar), mudou nome/adms, ou saiu.
+  // Qualquer evento do WhatsApp conta como sinal de vida para o vigia.
+  const alive = () => { lastEventAt = Date.now(); silentReconnects = 0; };
+  current.ev.on('messages.upsert', alive);
+  current.ev.on('message-receipt.update', alive);
+  current.ev.on('presence.update', alive);
   current.ev.on('groups.upsert', metas => {
     for (const meta of metas) {
       groupCache.set(meta.id, { meta, at: Date.now() });
@@ -2113,7 +2173,12 @@ async function connect(pairNumber?: string): Promise<void> {
         handlePollVote(message).catch(error => reportError(error, 'enquete'));
         continue;
       }
-      onMessage(message).catch(error => reportError(error, 'ler mensagem'));
+      onMessage(message).catch(error => {
+        const { code, ref } = reportError(error, 'ler mensagem');
+        // Antes o erro ficava só no registro: para quem mandou, o bot simplesmente não respondia.
+        void notice(message, `falha-leitura|${message.key.id}`,
+          `حدث خطأ غير متوقع وأنا أقرأ رسالتك. جرّب مرة أخرى. (${code} · ${ref})`).catch(() => {});
+      });
     }
   });
 }

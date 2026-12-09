@@ -102,6 +102,38 @@ test('trecho: lê início e intervalo em vários formatos', async () => {
   assert.equal(formatTime(3723), '1:02:03');
 });
 
+test('atalho de uma letra com link: mesmo caminho do comando completo', async () => {
+  const { parseCommand: cmd, parseClip, clipLength, findMessageLink } = await import('../src/commands.js');
+  const { findLink } = await import('../src/link-download.js');
+  const link = 'https://vt.tiktok.com/ZSGRp5xyK/';
+  // O que ele escreve no WhatsApp: atalho com link, atalho com trecho, e o comando completo — nas duas ordens.
+  const pedidos: [string, string, unknown][] = [
+    [`!s ${link}`, 'figurinha', undefined],
+    [`/s ${link}`, 'figurinha', undefined],
+    [`!عادي ${link}`, 'figurinha', undefined],
+    [`!ملصق ${link}`, 'som', undefined],
+    [`/m ${link}`, 'som', undefined],
+    [`!s 0:00 0:10 ${link}`, 'figurinha', { start: 0, seconds: 10 }],
+    [`/m 0:00 0:30 ${link}`, 'som', { start: 0, seconds: 30 }],
+    [`!ملصق 0:00 0:30 ${link}`, 'som', { start: 0, seconds: 30 }],
+    [`${link} !s`, 'figurinha', undefined],
+    [`${link} /m 0:05 0:15`, 'som', { start: 5, seconds: 10 }],
+  ];
+  for (const [text, command, clip] of pedidos) {
+    assert.equal(cmd(text), command, text);
+    assert.equal(findLink(text)?.url, link, text);
+    assert.deepEqual(parseClip(text), clip, text);
+  }
+  // A mensagem chega como texto ou legenda: o link tem de ser encontrado no corpo dela.
+  const texto = { key: { id: 'T1' }, message: { conversation: `/s ${link}` } } as WAMessage;
+  const legenda = { key: { id: 'T2' }, message: { videoMessage: { caption: `/m 0:00 0:30 ${link}` } } } as WAMessage;
+  assert.equal(findMessageLink(texto)?.url, link);
+  assert.equal(findMessageLink(legenda)?.url, link);
+  // Mesma duração pedida, seja atalho ou comando completo.
+  assert.equal(clipLength(cmd(`/m 0:00 0:30 ${link}`) as 'som', false, (parseClip(`/m 0:00 0:30 ${link}`) as { seconds: number }).seconds), 30);
+  assert.equal(clipLength(cmd(`!s 0:00 0:10 ${link}`) as 'figurinha', false, (parseClip(`!s 0:00 0:10 ${link}`) as { seconds: number }).seconds), 10);
+});
+
 test('avisa quando um número do ALLOWED_NUMBERS foi tratado como brasileiro sem o 55', async () => {
   const { allowedNumberWarnings, assumedBrazilian } = await import('../src/commands.js');
   assert.equal(assumedBrazilian('79991234567'), true, 'russo sem +: parece brasileiro (DDD 79)');
@@ -112,6 +144,11 @@ test('avisa quando um número do ALLOWED_NUMBERS foi tratado como brasileiro sem
   assert.equal(avisos.length, 2);
   assert.match(avisos[0]!, /79991234567.*\+55 79 991234567.*رمز البلد/);
   assert.match(avisos[1]!, /4155550100.*\+55 41 55550100/);
+  // Zero na frente (formato local) nunca casa com o número que o WhatsApp entrega: avisa no início.
+  const zero = allowedNumberWarnings(['01096866415']);
+  assert.equal(zero.length, 1);
+  assert.match(zero[0]!, /يبدأ بصفر/);
+  assert.equal(allowedNumberWarnings(['201096866415', '+201096866415', '5511999998888']).length, 0);
 });
 
 test('duração do pedido: vídeo enviado sai inteiro (até 30 s), link sai com 10 s, !fig até 10 s', async () => {
