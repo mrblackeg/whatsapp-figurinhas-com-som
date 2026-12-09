@@ -340,7 +340,7 @@ Quem cuida do bot manda `!erros` para ver os últimos erros, ou `!erros 3f9a1c` 
 | `OWNER_IN_SILENCED_GROUPS` | `false` | `true` = quem cuida do bot continua sendo atendido nos grupos silenciados. Com `false`, lá o bot fica calado para ele também (só `!ativar` e `!painel` funcionam). `!grupos dono responde`/`calado` grava aqui. |
 | `AUTO_UPDATE` | `true` | `false` desliga a [atualização automática](#atualização-automática). O `!atualizar off`/`on` muda esse valor. |
 | `PAIRING_NUMBER` | vazio (QR code) | Número do bot, para conectar por **código** em vez de QR. Necessário quando o bot roda no mesmo celular do WhatsApp ([Termux](#termux-android)). |
-| `STICKER_PACK_NAME` | `Criada por Dexter` | Nome que aparece ao tocar na figurinha. |
+| `STICKER_PACK_NAME` | `حمودي💋` | Nome que aparece ao tocar na figurinha. |
 | `STICKER_PUBLISHER` | vazio | Autor mostrado ao lado do nome. |
 | `AUTH_DIR` | `./sessao` | Onde a sessão do WhatsApp é salva. |
 | `QR_PORT` | `3999` | Porta da página local do QR. |

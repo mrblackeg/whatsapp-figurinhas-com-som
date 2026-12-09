@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
@@ -28,7 +29,7 @@ import { downloadFromLink, LinkError, PLATFORM_NAME, youtubeStart, type FoundLin
 import { FloodGuard, Pacer, RateLimiter } from './limits.js';
 import { PendingStore, slimMessage, type PendingJob } from './pending.js';
 import { FairQueue, TimeoutError, withTimeout, type AddResult, type RefusalReason } from './queue.js';
-import { clearPairing, markConnected, normalizePairingNumber, resetLinkState, setLinkMode, setPairing, setQr, startQrPage,
+import { clearPairing, markConnected, normalizePairingNumber, resetLinkState, setLinkMode, setPairing, setQr, setSessionInfo, startQrPage,
   type Pairing } from './qr-page.js';
 import { InboxError, isWebp, loadOrCreateToken, startLocalInbox, type InboxFile, type InboxResult, type InboxSticker } from './local-inbox.js';
 import { forgetWhatsAppVersion, whatsAppVersion } from './wa-version.js';
@@ -65,7 +66,7 @@ let autoUpdate = process.env.AUTO_UPDATE !== 'false';
 /** Pausa de quem faz flood (pessoa ou grupo inteiro), em minutos. 0 = sem pausa (só o limite por minuto). */
 const FLOOD_PAUSE_MINUTES = Math.max(0, Number(process.env.FLOOD_PAUSE_MINUTES ?? 10) || 0);
 /** Nome mostrado ao tocar na figurinha (metadados EXIF). */
-const STICKER_META = { packName: process.env.STICKER_PACK_NAME ?? 'Criada por Dexter', publisher: process.env.STICKER_PUBLISHER ?? '' };
+const STICKER_META = { packName: process.env.STICKER_PACK_NAME ?? 'حمودي💋', publisher: process.env.STICKER_PUBLISHER ?? '' };
 /** DEBUG=true registra a chegada de cada mensagem e o tempo das etapas (sem conteúdo; de números, só os 4 últimos dígitos de quem foi recusado). */
 const DEBUG = process.env.DEBUG === 'true';
 // A criptografia do WhatsApp escreve dados de sessão (com chaves) direto no console: calado, a não ser em DEBUG (e mesmo assim sem os dados).
@@ -372,7 +373,7 @@ async function linkDownload(link: FoundLink, maxBytes: number, clip: LinkClip) {
 function clipNotice(result: StickerResult, startOffset: number, explicit: boolean): string | undefined {
   const start = startOffset + (result.startSeconds ?? 0);
   const end = start + (result.clipSeconds ?? result.durationMs / 1000);
-  if (explicit || start > 0) return `Usei o trecho de ${formatTime(start)} a ${formatTime(end)}.`;
+  if (explicit || start > 0) return `استخدمت المقطع من ${formatTime(start)} إلى ${formatTime(end)}.`;
   if (result.trimmed) return `استخدمت أول ${Math.round(end - start)} ثانية فقط. لمقطع آخر أرسل مثلًا *!ملصق 0:42*` +
     (end - start < MAX_SOUND_SECONDS - 0.5 ? `؛ ولمدة أطول (حتى ${MAX_SOUND_SECONDS} ثانية بالصوت): *!ملصق 0:42-1:05*.` : '.');
   return undefined;
@@ -892,7 +893,7 @@ function statusText(): string {
 
 function showOnline(text = 'البوت يعمل · يسمع الأوامر'): void {
   log.online(paint.bold(text));
-  log.detail(`WhatsApp: !ملصق · !عادي · !مساعدة      في هذه النافذة: ${TERMINAL ? 'اكتب ajuda' : 'Ctrl + C للخروج'}`);
+  log.detail(`WhatsApp: !ملصق /m · !عادي /s · !مساعدة /h      في هذه النافذة: ${TERMINAL ? 'اكتب ajuda' : 'Ctrl + C للخروج'}`);
 }
 
 /** Comandos digitados na janela do bot, no prompt "›" (com ou sem "!"). */
@@ -938,18 +939,33 @@ function logArrival(type: string, message: WAMessage): void {
 
 async function onMessage(message: WAMessage): Promise<void> {
   if (!message.message || message.key.remoteJid === 'status@broadcast') return;
+  // Uma linha por mensagem que chega, sempre: sem isso o log fica vazio quando algo é descartado adiante
+  // (remetente fora de ALLOWED_NUMBERS, mensagem sem comando) e não há como saber se chegou ou não chegou.
+  const kinds = Object.keys(normalizeMessageContent(message.message) ?? {})
+    .filter(k => k !== 'messageContextInfo').map(k => k.replace(/Message$/, '')).join(', ');
+  log.info('وصلت رسالة', `${await who(message).catch(() => 'contato')} · ${kinds || 'نوع غير معروف'}` +
+    `${message.key.fromMe ? ' · من رقم البوت' : ''}`);
   const sentAt = Number(message.messageTimestamp ?? 0) * 1000;
   // Ao voltar de uma queda, responde o que chegou nas últimas horas (MAX_MESSAGE_AGE_MINUTES); o resto é velho demais.
-  if (sentAt && Date.now() - sentAt > MAX_AGE_MINUTES * 60_000) return;
+  if (sentAt && Date.now() - sentAt > MAX_AGE_MINUTES * 60_000) {
+    log.info('تجاهلت رسالة قديمة', `${Math.round((Date.now() - sentAt) / 60_000)} دقيقة أقدم من الحد (${MAX_AGE_MINUTES})`);
+    return;
+  }
   const text = messageText(normalizeMessageContent(message.message));
   const command = parseCommand(text);
   const jid = message.key.remoteJid!;
   if (!command) {
     if (isGroupJid(jid)) await maybeAutoSticker(message, sentAt);
     await maybeSuggest(message, text);
+    // Sem comando o bot fica calado de propósito: dizer isso no log evita "o bot não responde" sem pista nenhuma.
+    if (!isGroupJid(jid)) log.info('رسالة بلا أمر', `${await who(message).catch(() => 'contato')} · لم أرد: الرسالة لا تحمل أمرًا (مثل !ملصق)`);
     return;
   }
-  if (!firstTime(message) || !(await allowed(message))) return;
+  if (!firstTime(message)) return;
+  if (!(await allowed(message))) {
+    log.warn('رقم غير مسموح', `${await who(message).catch(() => 'contato')} · أضفه إلى ALLOWED_NUMBERS في .env ليستخدم البوت`);
+    return;
+  }
   if (isGroupJid(jid) && groups.ensure(jid)) log.info(`grupo novo: ${await groupName(jid)}`, groups.get(jid).state);
   const owner = await isAdmin(message);
   const person = personOf(message);
@@ -958,7 +974,7 @@ async function onMessage(message: WAMessage): Promise<void> {
   const silence = owner ? (groups.silencesOwner(jid, command) ? 'grupo silenciado (também para o dono)' : undefined)
     : await silenceReason(message, command, person);
   if (silence) {
-    if (DEBUG) log.debug(`ignorado: ${silence}`);
+    log.info('تجاهلت الأمر', `${await who(message).catch(() => 'contato')} · ${silence}`);
     return;
   }
   const actor = await who(message);
@@ -1730,7 +1746,74 @@ async function switchToQr(): Promise<void> {
   await connect();
 }
 
-const linkHandlers = { pair: pairWithNumber, useQr: switchToQr, restart: restartSession };
+/**
+ * Página → WhatsApp: recebe o arquivo que a pessoa escolheu, monta a figurinha com o mesmo pipeline do bot
+ * (foto vira parada, vídeo/GIF vira animada com som) e manda para o número digitado, da sessão ligada.
+ */
+async function sendFileToNumber(input: { number: string; data: Buffer; type?: string; name?: string }):
+Promise<{ ok: boolean; to?: string; sound?: boolean; erro?: string }> {
+  const number = normalizePairingNumber(String(input.number ?? ''));
+  if (!number) return { ok: false, erro: 'الرقم غير صحيح. اكتبه بصيغة دولية بدون + وبدون صفر في البداية، مثل 201096866415.' };
+  if (!socket || !sessionRegistered) return { ok: false, erro: 'البوت غير مرتبط بواتساب الآن، لذلك لا يمكنه الإرسال.' };
+  if (!input.data?.length) return { ok: false, erro: 'لم يصل أي ملف. اختر صورة أو فيديو ثم أرسل.' };
+  if (input.data.length > MAX_INPUT_BYTES) return { ok: false, erro: 'الملف أكبر من 16 ميجابايت. اختر ملفًا أصغر.' };
+  let jid: string | undefined;
+  try {
+    jid = (await socket.onWhatsApp(...phoneVariants(number)))?.find(entry => entry.exists)?.jid;
+  } catch (error) {
+    log.warn('verificação do número falhou', technicalText(error));
+    return { ok: false, erro: 'تعذّر التحقق من الرقم الآن. حاول مرة أخرى.' };
+  }
+  if (!jid) return { ok: false, erro: 'هذا الرقم ليس على واتساب.' };
+  const target = jid;
+  const started = performance.now();
+  const to = `…${number.slice(-3)}`;
+  try {
+    if (isWebp(input.data)) {
+      let info: ReturnType<typeof inspectWebp> | undefined;
+      try { info = inspectWebp(input.data); } catch { /* lido abaixo pelo FFmpeg */ }
+      const fits = info && info.width <= 512 && info.height <= 512 &&
+        input.data.length <= (info.animated ? MAX_ANIMATED_BYTES : MAX_STATIC_BYTES * 4);
+      if (fits) {
+        await retryOnce(() => send(target, { sticker: input.data, isAnimated: !!info?.animated, width: 512, height: 512 }), 'envio pela página');
+        log.ok('الصفحة: أرسلت ملصقًا جاهزًا', `${to} · ${seconds(performance.now() - started)}`);
+        return { ok: true, to, sound: false };
+      }
+    }
+    if (STILL_TYPE.test(input.type ?? '') || STILL_EXT.test(input.name ?? '')) {
+      const result = await createStaticSticker(input.data, undefined, STICKER_META);
+      await retryOnce(() => send(target, { sticker: result.sticker, isAnimated: false, width: 512, height: 512 }), 'envio pela página');
+      log.ok('الصفحة: أرسلت ملصقًا ثابتًا', `${to} · ${seconds(performance.now() - started)}`);
+      return { ok: true, to, sound: false };
+    }
+    const result = await createAnimatedSticker(input.data, { withAudio: true, maxSeconds: MAX_SOUND_SECONDS, meta: STICKER_META });
+    let withSound = false;
+    if (result.audio && !result.audioSilent) {
+      try {
+        const sent = await retryOnce(async () => {
+          await pacer.wait();
+          return sendSoundSticker(socket!, target, { sticker: result.sticker, audio: result.audio!, durationMs: result.durationMs });
+        }, 'envio pela página (som)');
+        soundMemory.remember(sent.id, sent.audio);
+        withSound = true;
+      } catch (error) {
+        reportError(error, 'envio pela página (som)', { silent: true });
+      }
+    }
+    if (!withSound) {
+      const plain = result.soundOnly ? await createAnimatedSticker(input.data, { maxSeconds: MAX_SECONDS, meta: STICKER_META }) : result;
+      await retryOnce(() => send(target, { sticker: plain.sticker, isAnimated: plain.animated, width: 512, height: 512 }), 'envio pela página');
+    }
+    log.ok('الصفحة: أرسلت ملصقًا', `${to} · ${withSound ? 'بالصوت' : 'بدون صوت'} · ${seconds(performance.now() - started)}`);
+    return { ok: true, to, sound: withSound };
+  } catch (error) {
+    if (error instanceof ConversionError) return { ok: false, erro: error.message };
+    const { footer } = reportError(new SendError(technicalText(error), { cause: error }), 'envio pela página', { code: 'ENVIO-PAGINA', silent: true });
+    return { ok: false, erro: `تعذّر الإرسال. ${footer}` };
+  }
+}
+
+const linkHandlers = { pair: pairWithNumber, useQr: switchToQr, restart: restartSession, sendFile: sendFileToNumber };
 
 // ---------------------------------------------------------------- entrada local (figurinha pronta vinda deste computador)
 
@@ -1896,6 +1979,13 @@ async function connect(pairNumber?: string): Promise<void> {
   await mkdir(AUTH_DIR, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   sessionRegistered = !!state.creds.registered;
+  // A sessão salva é a diferença entre "abriu ligado" e "pediu o QR de novo": mostra na tela e no log qual dos dois é.
+  const credsFile = join(AUTH_DIR, 'creds.json');
+  const sessionFound = existsSync(credsFile);
+  setSessionInfo({ found: sessionFound, registered: sessionRegistered, dir: AUTH_DIR });
+  log.info('sessão', sessionFound
+    ? `sessão salva encontrada em ${AUTH_DIR}${sessionRegistered ? ' (registrada)' : ' (ainda não registrada: vai pedir o código)'}`
+    : `nenhuma sessão salva em ${AUTH_DIR}: vou pedir o QR`);
   const { version, fromWhatsApp } = await whatsAppVersion();
   if (DEBUG) log.debug(`versão do WhatsApp Web ${version.join('.')} (${fromWhatsApp ? 'perguntada ao WhatsApp' : 'reserva: não deu para perguntar'})`);
   const current = makeWASocket({ version, auth: state, logger, markOnlineOnConnect: false, syncFullHistory: false });

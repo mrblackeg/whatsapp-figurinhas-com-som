@@ -21,6 +21,26 @@ test('reconhece comandos e apelidos, ignorando maiúsculas', () => {
   assert.equal(parseCommand(''), undefined);
 });
 
+test('atalho de uma letra para cada comando, com ! e com /', () => {
+  const table: Record<string, string> = {
+    m: 'som', s: 'figurinha', v: 'video', p: 'foto', r: 'roubar',
+    h: 'ajuda', u: 'atualizar', e: 'erros', o: 'dono',
+    j: 'entrar', l: 'sair', g: 'grupos', d: 'privado',
+    c: 'painel', q: 'silenciar', a: 'ativar', x: 'soadm', t: 'auto', k: 'pacote',
+  };
+  for (const [letter, command] of Object.entries(table)) {
+    assert.equal(parseCommand(`!${letter}`), command, `!${letter}`);
+    assert.equal(parseCommand(`/${letter}`), command, `/${letter}`);
+    assert.equal(parseCommand(`/${letter} algo`), command, `/${letter} com argumento`);
+  }
+  assert.equal(new Set(Object.values(table)).size, Object.keys(table).length, 'uma letra por comando, sem repetir');
+  for (const alias of ['!ملصق', '!عادي', '!فيديو', '!صورة', '!تسمية', '!مساعدة', '!لوحة', '!كتم', '!تشغيل',
+    '!مشرفين', '!تلقائي', '!حزمة', '!مجموعات', '!دخول', '!خروج', '!خاص', '!مالك', '!تحديث', '!أخطاء',
+    '!f', '!fig', '!som', '!painel']) {
+    assert.equal(parseCommand(`/${alias.slice(1)}`), parseCommand(alias), `/${alias.slice(1)} vale o mesmo que ${alias}`);
+  }
+});
+
 test('acha o vídeo na própria mensagem, inclusive em mensagem temporária', () => {
   const message = { key: { id: 'A', remoteJid: 'x@s.whatsapp.net' },
     message: { ephemeralMessage: { message: { videoMessage: { caption: '!som', fileLength: 1000 } } } } } as WAMessage;
@@ -65,6 +85,15 @@ test('trecho: lê início e intervalo em vários formatos', async () => {
   assert.deepEqual(parseClip('!som 0:42 https://youtu.be/x'), { start: 42 });
   assert.deepEqual(parseClip('!som https://youtu.be/x 1:00-1:06'), { start: 60, seconds: 6 });
   assert.deepEqual(parseClip('!som inteiro 0:10'), { start: 10 });
+  // Intervalo com espaço (o jeito que ele pediu: "0:00 0:30"), com a palavra no meio ou com a barra.
+  assert.deepEqual(parseClip('!ملصق 0:00 0:30 https://vt.tiktok.com/ZSGRp5xyK'), { start: 0, seconds: 30 });
+  assert.deepEqual(parseClip('!ملصق https://vt.tiktok.com/ZSGRp5xyK 0:05 0:15'), { start: 5, seconds: 10 });
+  assert.deepEqual(parseClip('!ملصق 0:05 إلى 0:15'), { start: 5, seconds: 10 });
+  assert.deepEqual(parseClip('!ملصق 0:05 - 0:15'), { start: 5, seconds: 10 });
+  assert.deepEqual(parseClip('!ملصق ٠:٠٥ ٠:١٥'), { start: 5, seconds: 10 });
+  assert.deepEqual(parseClip('!ملصق 0:00 30'), { start: 0, seconds: 30 });
+  assert.deepEqual(parseClip('!ملصق 0:42 المقطع 2'), { start: 42 }, 'número solto depois não vira fim do trecho');
+  assert.ok('error' in (parseClip('!ملصق 0:50 0:40') as object));
   assert.equal(parseClip('!som https://youtu.be/x'), undefined);
   assert.equal(parseClip('!som inteiro'), undefined);
   assert.ok('error' in (parseClip('!som 0:50-0:40') as object));

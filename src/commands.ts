@@ -56,6 +56,28 @@ const ALIASES: Record<string, Command> = {
   '!حزمة': 'pacote',
 };
 
+/**
+ * Atalho de uma letra por comando, sem repetir letra: `!m`, `!s`, `!r`... Valem com `!` e com `/`.
+ * O `!f` antigo continua valendo para a figurinha, junto do `!s`.
+ */
+export const SHORT_ALIASES: Record<string, Command> = {
+  m: 'som', s: 'figurinha', v: 'video', p: 'foto', r: 'roubar',
+  h: 'ajuda', u: 'atualizar', e: 'erros', o: 'dono',
+  j: 'entrar', l: 'sair', g: 'grupos', d: 'privado',
+  c: 'painel', q: 'silenciar', a: 'ativar', x: 'soadm', t: 'auto', k: 'pacote',
+};
+
+/** Prefixos aceitos: o de sempre (`!`) e a barra (`/`). */
+export const COMMAND_PREFIXES = ['!', '/'] as const;
+
+for (const [letter, command] of Object.entries(SHORT_ALIASES)) {
+  for (const prefix of COMMAND_PREFIXES) ALIASES[prefix + letter] = command;
+}
+// O que já valia com `!` também vale com `/` (os nomes árabes, os portugueses e os atalhos).
+for (const [alias, command] of Object.entries(ALIASES)) {
+  if (alias.startsWith('!')) ALIASES['/' + alias.slice(1)] = command;
+}
+
 /** Palavras árabes que valem o mesmo que as palavras portuguesas já aceitas depois do comando. */
 const KEYWORDS: Record<string, string> = {
   'تشغيل': 'on', 'تفعيل': 'on', 'نعم': 'sim',
@@ -79,61 +101,72 @@ export function normalizeKeywords(text: string): string {
 export const HELP_TEXT = [
   '🔊 *ملصقات بالصوت*',
   '',
-  '🎬 `!ملصق` → فيديو أو GIF يصبح ملصقًا *بالصوت*',
-  '🖼️ `!عادي` → صورة أو فيديو أو GIF يصبح ملصقًا',
-  '🔁 `!فيديو` · `!صورة` → الملصق يصبح فيديو أو صورة',
-  '✏️ `!تسمية الاسم` → يغيّر اسم الملصق',
+  '🎬 `!ملصق` أو `/m` → فيديو أو GIF يصبح ملصقًا *بالصوت*',
+  '🔗 `!ملصق 0:00 0:30` مع رابط تيك توك أو يوتيوب → ينزّل المقطع ويصنع منه ملصقًا',
+  '🖼️ `!عادي` أو `/s` → صورة أو فيديو أو GIF يصبح ملصقًا',
+  '🔁 `!فيديو` `/v` · `!صورة` `/p` → الملصق يصبح فيديو أو صورة',
+  '✏️ `!تسمية` `/r` الاسم → يغيّر اسم الملصق',
   '_أرسل الأمر مع الوسائط، أو رُدّ به على الوسائط._',
   '',
-  '📖 *Mais:* `!ajuda link` · `!ajuda trecho` · `!ajuda limites`',
+  '',
+  '📖 *Mais:* `!ajuda link` · `!ajuda trecho` · `!ajuda limites` · `!ajuda اختصارات`',
 ].join('\n');
 
 /** Linha a mais no menu para os adms do grupo. */
-export const GROUP_ADMIN_MENU_LINE = '👑 *مشرف المجموعة:* `!لوحة` تضبط البوت هنا';
+export const GROUP_ADMIN_MENU_LINE = '👑 *مشرف المجموعة:* `!لوحة` أو `/c` تضبط البوت هنا';
 /** Linha a mais no menu para quem cuida do bot. */
-export const OWNER_MENU_LINE = '🛠️ *المالك:* `!مالك` (لوحة) · `!مساعدة مالك` (كل الأوامر)';
+export const OWNER_MENU_LINE = '🛠️ *المالك:* `!مالك` أو `/o` (لوحة) · `!مساعدة مالك` (كل الأوامر)';
 
 /** Parte da ajuda que só aparece para quem cuida do bot (o próprio número do bot e o `ADMIN_NUMBERS`). */
 export const ADMIN_HELP_TEXT = [
   '🛠️ *أوامر المالك*',
-  '`!مالك` → لوحة: حالة البوت مع اختصارات',
-  '`!تحديث` → يبحث عن إصدار جديد ويثبّته · `!تحديث إيقاف`/`تشغيل` → التلقائي',
-  '`!أخطاء` → آخر الأخطاء · `!أخطاء a1b2c3` → تفاصيل خطأ واحد',
+  '`!مالك` أو `/o` → لوحة: حالة البوت مع اختصارات',
+  '`!تحديث` أو `/u` → يبحث عن إصدار جديد ويثبّته · `!تحديث إيقاف`/`تشغيل` → التلقائي',
+  '`!أخطاء` أو `/e` → آخر الأخطاء · `!أخطاء a1b2c3` → تفاصيل خطأ واحد',
   '',
   '*المجموعات* 👥',
-  '`!دخول https://chat.whatsapp.com/...` → أدخل المجموعة',
-  '`!مجموعات` → كل المجموعات التي أنا فيها، مع اختصارات',
-  '`!لوحة 3` · `!كتم 3` · `!تشغيل 3` · `!خروج 3` → المجموعة رقم 3 في القائمة',
+  '`!دخول` أو `/j` مع https://chat.whatsapp.com/... → أدخل المجموعة',
+  '`!مجموعات` أو `/g` → كل المجموعات التي أنا فيها، مع اختصارات',
+  '`!لوحة 3` `/c 3` · `!كتم 3` `/q 3` · `!تشغيل 3` `/a 3` · `!خروج 3` `/l 3` → المجموعة رقم 3',
   '`!كتم الكل` / `!تشغيل الكل`',
-  '`!مجموعات جديد مكتوم` / `نشط` → كيف تبدأ المجموعات الجديدة',
-  '`!مجموعات المالك يرد` / `صامت` → في المجموعات المكتومة، هل أرد عليك',
-  '`!خاص إيقاف` / `تشغيل` → المحادثات الخاصة',
+  '`!مجموعات` `/g` جديد مكتوم / نشط → كيف تبدأ المجموعات الجديدة',
+  '`!مجموعات` `/g` المالك يرد / صامت → في المجموعات المكتومة، هل أرد عليك',
+  '`!خاص` `/d` إيقاف / تشغيل → المحادثات الخاصة',
 ].join('\n');
 
 /** Comandos de texto dos adms do grupo (o !painel faz o mesmo tocando nas opções). */
 export const GROUP_ADMIN_HELP_TEXT = [
   '👑 *لِمشرفي المجموعة*',
-  '`!لوحة` → لوحة المجموعة: اضغط على خيارات الاستطلاع',
-  '`!كتم` / `!تشغيل` → أكتم أو أعود للرد هنا',
-  '`!مشرفين تشغيل` / `إيقاف` → المشرفون فقط يستخدمون البوت هنا',
-  '`!تلقائي تشغيل` / `إيقاف` → كل صورة أو GIF أو فيديو قصير يصبح ملصقًا',
-  '`!حزمة الاسم | المؤلف` → اسم الملصقات المصنوعة هنا · `!حزمة افتراضي` يعود للوضع العادي',
+  '`!لوحة` أو `/c` → لوحة المجموعة: اضغط على خيارات الاستطلاع',
+  '`!كتم` `/q` / `!تشغيل` `/a` → أكتم أو أعود للرد هنا',
+  '`!مشرفين` `/x` تشغيل / إيقاف → المشرفون فقط يستخدمون البوت هنا',
+  '`!تلقائي` `/t` تشغيل / إيقاف → كل صورة أو GIF أو فيديو قصير يصبح ملصقًا',
+  '`!حزمة` `/k` الاسم | المؤلف → اسم الملصقات المصنوعة هنا · `!حزمة افتراضي` يعود للوضع العادي',
 ].join('\n');
 
 /** Tópicos do "!ajuda <tópico>": os detalhes que não cabem no menu curto. */
 const HELP_TOPICS: Record<string, string> = {
+  atalhos: [
+    '⚡ *حرف واحد لكل أمر* (بالبادئة `!` أو `/`)',
+    '`m` بالصوت · `s` عادي · `v` فيديو · `p` صورة · `r` تسمية',
+    '`h` مساعدة · `c` لوحة · `q` كتم · `a` تشغيل · `x` مشرفين · `t` تلقائي · `k` حزمة',
+    '`g` مجموعات · `j` دخول · `l` خروج · `d` خاص · `o` مالك · `u` تحديث · `e` أخطاء',
+    '_مثال: `/m` مع فيديو يصنع ملصقًا بالصوت، و`!s` مع صورة يصنع ملصقًا عاديًا._',
+  ].join('\n'),
   link: [
     '🔗 *مباشرة من الرابط*',
-    '`!ملصق https://youtu.be/...` → ملصق بالصوت',
+    '`!ملصق https://vm.tiktok.com/...` → ملصق بالصوت من تيك توك',
+    '`!ملصق 0:00 0:30 https://vm.tiktok.com/...` → ينزّل أول 30 ثانية فقط ويصنع منها ملصقًا',
     '`!عادي https://www.tiktok.com/...` → ملصق عادي',
-    '_يعمل مع YouTube و TikTok و Instagram و X (Twitter). ويمكن أيضًا الرد على رسالة فيها الرابط._',
-    '_من رابط بدون تحديد نهاية المقطع: 10 ثوانٍ. ورابط YouTube فيه ?t= يبدأ من النقطة الصحيحة._',
+    '_يعمل مع TikTok و YouTube و Instagram و X (Twitter). ويمكن أيضًا الرد على رسالة فيها الرابط._',
+    '_بدون تحديد نهاية المقطع: 10 ثوانٍ. وإذا كان الفيديو كبيرًا يُنزَّل المقطع المطلوب فقط._',
   ].join('\n'),
   trecho: [
     '✂️ *اختيار المقطع*',
     '`!ملصق 0:42` → يبدأ عند 0:42',
-    '`!ملصق 0:42-1:05` → هذا المقطع فقط (حتى 30 ثانية بالصوت، 10 بدون صوت)',
-    '_ينطبق على الفيديو المرسل وعلى الرابط. الصيغ: 42 · 42s · 0:42 · 1:02:03._',
+    '`!ملصق 0:42 1:05` → من 0:42 إلى 1:05 (حتى 30 ثانية بالصوت، 10 بدون صوت)',
+    '`!ملصق 0:42-1:05` · `!ملصق 0:42 إلى 1:05` → نفس الشيء',
+    '_ينطبق على الفيديو المرسل وعلى الرابط. الصيغ: 42 · 42s · 0:42 · 1:02:03 · ٠:٤٢._',
     '',
     '🔲 *الصورة كاملة*',
     '`!ملصق كامل` أو `!عادي كامل` → لا يقطع الأطراف',
@@ -156,6 +189,7 @@ const HELP_TOPICS: Record<string, string> = {
   dono: ADMIN_HELP_TEXT,
 };
 const TOPIC_ALIASES: Record<string, string> = {
+  'اختصارات': 'atalhos', 'أحرف': 'atalhos', 'حروف': 'atalhos', atalho: 'atalhos', atalhos: 'atalhos', aliases: 'atalhos',
   links: 'link', youtube: 'link', tiktok: 'link', instagram: 'link', x: 'link', twitter: 'link',
   tempo: 'trecho', corte: 'trecho', inteiro: 'trecho',
   vídeo: 'video', foto: 'video', mp4: 'video',
@@ -275,20 +309,39 @@ export function formatTime(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
 }
 
+/** Um horário do trecho: "42", "42s", "0:42", "1:02:03" e, junto, o intervalo num só pedaço ("0:42-0:47"). */
+const TIME_LIKE = /^\d[\d:.,s]*(?:-\d[\d:.,s]*)?$/i;
+
+/** Palavras que ficam entre o início e o fim do trecho: "0:42 إلى 0:47", "0:42 to 0:47". */
+const CLIP_SEPARATORS = new Set(['-', '–', '—', '..', '...', '→', '>', 'to', 'ate', 'até', 'إلى', 'الى', 'ل', 'لـ', 'حتى']);
+
+/** Dígitos árabes (٠١٢…) e persas (۰۱۲…) viram dígitos comuns, para a leitura ser uma só. */
+export function westernDigits(text: string): string {
+  return text.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) - (d >= '۰' ? 0x06f0 : 0x0660)));
+}
+
 /**
- * Lê o trecho pedido depois do comando: "0:42" (início) ou "0:42-0:47" (início e fim).
- * Ignora links e o "inteiro". Devolve uma mensagem de erro se o tempo estiver errado.
+ * Lê o trecho pedido depois do comando: "0:42" (início) ou "0:42-0:47" / "0:42 0:47" / "0:42 إلى 0:47"
+ * (início e fim). Ignora links e o "inteiro". Devolve uma mensagem de erro se o tempo estiver errado.
  */
 export function parseClip(text: string): Clip | { error: string } | undefined {
-  const tokens = text.split(/\s+/).slice(1).filter(t => t && !/^https?:\/\//i.test(t) && !/^!?inteiro$/i.test(t));
-  const timeLike = tokens.find(t => /^\d[\d:.,s]*(?:-\d[\d:.,s]*)?$/i.test(t));
-  if (!timeLike) return undefined;
-  const [from, to] = timeLike.split('-');
+  const tokens = westernDigits(text).split(/\s+/).slice(1).filter(t => t && !/^https?:\/\//i.test(t) && !/^!?inteiro$/i.test(t));
+  const at = tokens.findIndex(t => TIME_LIKE.test(t));
+  if (at < 0) return undefined;
+  const timeLike = tokens[at]!;
+  const [from, inlineTo] = timeLike.split('-');
+  // Fim do trecho: no mesmo pedaço ("0:42-0:47") ou logo depois, com ou sem a palavra do meio ("0:42 إلى 0:47").
+  let to = inlineTo;
+  if (to === undefined) {
+    let next = at + 1;
+    if (tokens[next] && CLIP_SEPARATORS.has(tokens[next]!.toLowerCase())) next++;
+    if (tokens[next] && TIME_LIKE.test(tokens[next]!)) to = tokens[next]!;
+  }
   const start = parseTime(from!);
-  if (start === undefined) return { error: `لم أفهم الوقت "${timeLike}". استخدم هكذا: *!ملصق 0:42* أو *!ملصق 0:42-0:47*.` };
+  if (start === undefined) return { error: `لم أفهم الوقت "${timeLike}". استخدم هكذا: *!ملصق 0:42* أو *!ملصق 0:42 0:47*.` };
   if (to === undefined) return { start };
   const end = parseTime(to);
-  if (end === undefined || end <= start) return { error: `نهاية المقطع يجب أن تأتي بعد بدايته. مثال: *!ملصق 0:42-0:47*.` };
+  if (end === undefined || end <= start) return { error: `نهاية المقطع يجب أن تأتي بعد بدايته. مثال: *!ملصق 0:42 0:47*.` };
   return { start, seconds: end - start };
 }
 
@@ -362,9 +415,10 @@ const SUGGESTABLE = ['!som', '!fig', '!video', '!foto', '!roubar', '!ajuda', '!m
  */
 export function suggestCommand(text: string): string | undefined {
   const first = text.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? '';
-  if (!/^![a-zà-ú]{2,15}$/.test(first) || ALIASES[first]) return undefined;
-  const close = SUGGESTABLE.filter(name => Math.abs(name.length - first.length) <= 1 && editDistance(first, name) === 1);
-  return close.length === 1 ? close[0] : undefined;
+  if (!/^[!/][a-zà-ú]{2,15}$/.test(first) || ALIASES[first]) return undefined;
+  const samePrefix = `!${first.slice(1)}`;
+  const close = SUGGESTABLE.filter(name => Math.abs(name.length - samePrefix.length) <= 1 && editDistance(samePrefix, name) === 1);
+  return close.length === 1 ? `${first[0]}${close[0]!.slice(1)}` : undefined;
 }
 
 /** `!som inteiro` mantém o quadro todo (com bordas transparentes); o padrão corta para preencher. */
