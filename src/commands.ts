@@ -357,11 +357,20 @@ export function assumedBrazilian(raw: string): boolean {
 
 /** Avisos para mostrar ao iniciar: números que o bot vai tratar como brasileiros sem o 55. */
 export function allowedNumberWarnings(entries: string[]): string[] {
-  return entries.filter(assumedBrazilian).map(entry => {
+  const warnings = entries.filter(assumedBrazilian).map(entry => {
     const d = entry.replace(/\D/g, '');
     return `اعتبرت ${d} رقمًا برازيليًا (+55 ${d.slice(0, 2)} ${d.slice(2)}). ` +
       'إذا كان من بلد آخر، اكتبه مع رمز البلد (مثل 1 للولايات المتحدة، 20 لمصر).';
   });
+  // Um número com zero na frente (formato local) nunca casa com o que o WhatsApp entrega (código do país + número):
+  // o bot ficaria mudo para quem está na lista, sem dizer por quê.
+  for (const entry of entries) {
+    const digits = entry.replace(/\D/g, '');
+    if (digits.startsWith('0'))
+      warnings.push(`ALLOWED_NUMBERS: "${entry.trim()}" يبدأ بصفر، فلن يطابق أي مرسل: ` +
+        'اكتبه بصيغة الدولة بلا صفر في الأول (مثل 201096866415 لمصر، 5511999998888 للبرازيل).');
+  }
+  return warnings;
 }
 
 /**
@@ -388,9 +397,20 @@ export function messageText(content: proto.IMessage | undefined): string {
   return normalizeKeywords(raw);
 }
 
+/**
+ * O comando é o primeiro pedaço do texto ("!ملصق 0:00 0:30 <link>"). Se não for — porque o link veio antes,
+ * por exemplo ("<link> !s") — procura um comando com prefixo no resto do texto. Quem escreve `!x` ou `/x`
+ * quis aquele comando; sem isso a mensagem era descartada em silêncio e parecia que o bot estava fora do ar.
+ */
 export function parseCommand(text: string): Command | undefined {
-  const first = text.split(/\s+/, 1)[0]?.toLowerCase() ?? '';
-  return ALIASES[first];
+  const tokens = text.trim().split(/\s+/);
+  const direct = ALIASES[tokens[0]?.toLowerCase() ?? ''];
+  if (direct) return direct;
+  for (const token of tokens.slice(1)) {
+    const found = ALIASES[token.toLowerCase()];
+    if (found) return found;
+  }
+  return undefined;
 }
 
 /** Quantas letras trocar para ir de `a` a `b` (distância de edição, com troca de letras vizinhas contando 1). */
