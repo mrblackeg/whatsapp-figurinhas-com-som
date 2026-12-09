@@ -1,23 +1,23 @@
-name: 💡 Ideia
-description: Sugestão de função nova ou de melhoria.
+name: 💡 فكرة
+description: اقتراح وظيفة جديدة أو تحسين.
 labels: [ideia]
 body:
   - type: textarea
     id: ideia
     attributes:
-      label: Qual é a ideia?
-      description: O que o bot deveria fazer. Se der, mostre como seria o comando.
-      placeholder: "Responder a um áudio com !som numa foto para fazer figurinha da foto com aquele áudio."
+      label: الفكرة إيه؟
+      description: البوت المفروض يعمل إيه. ولو تقدر، ورّيني شكل الأمر.
+      placeholder: "يرد على رسالة صوتية بـ !ملصق على صورة، فيعمل ملصق من الصورة بالصوت ده."
     validations:
       required: true
   - type: textarea
     id: para-que
     attributes:
-      label: Para que serve?
-      description: Em que situação você usaria isso.
+      label: بتفيد في إيه؟
+      description: في أنهي موقف هتستخدمها.
   - type: checkboxes
     id: ajuda
     attributes:
-      label: Quer ajudar?
+      label: تحب تساعد؟
       options:
-        - label: Posso mandar um pull request com isso.
+        - label: أقدر أبعت pull request فيها.

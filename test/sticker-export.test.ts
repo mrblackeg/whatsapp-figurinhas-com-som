@@ -150,5 +150,5 @@ test('figurinha com som → vídeo com o áudio (a animação repete até o som 
 
 test('figurinha corrompida vira erro amigável', async () => {
   await assert.rejects(stickerToVideo(Buffer.from('não é webp')), (error: unknown) =>
-    error instanceof ConversionError && error.code === 'ARQUIVO-ILEGIVEL');
+    error instanceof ConversionError && error.code === 'ملف-مش-مقروء');
 });

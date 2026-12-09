@@ -1,6 +1,6 @@
 @echo off
-rem Instala o que falta e liga o bot. Basta dar dois cliques neste arquivo.
-title Figurinhas com som para WhatsApp
+rem بيثبّت الناقص ويشغّل البوت. دوس دبل كليك على الملف ده.
+title ملصقات بالصوت لواتساب
 cd /d "%~dp0"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\iniciar.ps1"
 if errorlevel 1 pause

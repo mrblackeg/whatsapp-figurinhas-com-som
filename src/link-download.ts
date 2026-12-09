@@ -80,7 +80,7 @@ export function youtubeStart(url: string): number | undefined {
 /** O link foi encontrado, mas nenhuma fonte conseguiu o vídeo. Mensagem pronta para o usuário. */
 /** Problema com o link, com mensagem pronta para o usuário e um código curto para o registro de erros. */
 export class LinkError extends Error {
-  constructor(message: string, readonly code = 'LINK') { super(message); }
+  constructor(message: string, readonly code = 'لينك') { super(message); }
 }
 
 class TooBigError extends Error {}
@@ -98,7 +98,7 @@ type Source = { name: string; resolve: (link: string) => Promise<Candidate[]> };
 function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label}: tempo esgotado`)), ms);
+    timer = setTimeout(() => reject(new Error(`${label}: الوقت خلص`)), ms);
   });
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
@@ -113,8 +113,8 @@ const SOURCES: Record<Platform, Source[]> = {
       async resolve(link) {
         const { default: tt } = await import('@tobyg74/tiktok-api-dl');
         const r = await tt.Downloader(link, { version: 'v1' });
-        if (r.status !== 'success' || !r.result) throw new Error(r.message ?? 'sem resultado');
-        if (r.result.type === 'image') throw new LinkError('منشور TikTok هذا صور، وليس فيديو.', 'LINK-FOTOS');
+        if (r.status !== 'success' || !r.result) throw new Error(r.message ?? 'مفيش نتيجة');
+        if (r.result.type === 'image') throw new LinkError('منشور TikTok هذا صور، وليس فيديو.', 'لينك-صور');
         return nonEmpty(r.result.video?.playAddr ?? []).map(url => ({ url, title: r.result!.desc, headers: { Referer: 'https://www.tiktok.com/' } }));
       },
     },
@@ -123,7 +123,7 @@ const SOURCES: Record<Platform, Source[]> = {
       async resolve(link) {
         const { default: tt } = await import('@tobyg74/tiktok-api-dl');
         const r = await tt.Downloader(link, { version: 'v2' });
-        if (r.status !== 'success' || !r.result) throw new Error(r.message ?? 'sem resultado');
+        if (r.status !== 'success' || !r.result) throw new Error(r.message ?? 'مفيش نتيجة');
         return nonEmpty(r.result.video?.playAddr ?? []).map(url => ({ url, title: r.result!.desc }));
       },
     },
@@ -135,7 +135,7 @@ const SOURCES: Record<Platform, Source[]> = {
         const { instagramGetUrl } = await import('instagram-url-direct');
         const r = await instagramGetUrl(link, { retries: 1, delay: 500 });
         const videos = r.media_details.filter(m => m.type === 'video').map(m => m.url);
-        if (!videos.length && r.media_details.length) throw new LinkError('منشور Instagram هذا صور فقط، وليس فيديو.', 'LINK-FOTOS');
+        if (!videos.length && r.media_details.length) throw new LinkError('منشور Instagram هذا صور فقط، وليس فيديو.', 'لينك-صور');
         return nonEmpty(videos).map(url => ({ url, title: r.post_info?.caption }));
       },
     },
@@ -146,7 +146,7 @@ const SOURCES: Record<Platform, Source[]> = {
       name: 'youtubei.js',
       async resolve(link) {
         const id = youtubeId(link);
-        if (!id) throw new LinkError('لم أتعرّف على رابط YouTube هذا.', 'LINK-INVALIDO');
+        if (!id) throw new LinkError('لم أتعرّف على رابط YouTube هذا.', 'لينك-غلط');
         const { Innertube, Log } = await import('youtubei.js');
         Log.setLevel(Log.Level.NONE);
         const yt = await Innertube.create({ retrieve_player: false });
@@ -172,14 +172,14 @@ const SOURCES: Record<Platform, Source[]> = {
       name: 'X (incorporar)',
       async resolve(link) {
         const id = xStatusId(link);
-        if (!id) throw new LinkError('لم أتعرّف على رابط X هذا.', 'LINK-INVALIDO');
+        if (!id) throw new LinkError('لم أتعرّف على رابط X هذا.', 'لينك-غلط');
         const res = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&token=${xSyndicationToken(id)}&lang=pt`,
           { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20_000) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const post = await res.json() as { text?: string; mediaDetails?: XMedia[]; quoted_tweet?: { mediaDetails?: XMedia[] } };
         const media = post.mediaDetails?.length ? post.mediaDetails : post.quoted_tweet?.mediaDetails ?? [];
         const urls = pickXVideo(media);
-        if (!urls.length && media.length) throw new LinkError('منشور X هذا صور فقط، وليس فيديو.', 'LINK-FOTOS');
+        if (!urls.length && media.length) throw new LinkError('منشور X هذا صور فقط، وليس فيديو.', 'لينك-صور');
         return urls.map(url => ({ url, title: post.text }));
       },
     },
@@ -200,7 +200,7 @@ async function fetchLimited(c: Candidate, maxBytes: number): Promise<Buffer> {
   const type = res.headers.get('content-type') ?? '';
   if (/text\/html|application\/json/.test(type)) throw new Error(`الرد ليس فيديو (${type})`);
   const length = Number(res.headers.get('content-length') ?? 0);
-  if (isTruncated(length, c.expectedBytes)) { await res.body.cancel(); throw new Error(`arquivo incompleto (${length} de ~${c.expectedBytes} bytes)`); }
+  if (isTruncated(length, c.expectedBytes)) { await res.body.cancel(); throw new Error(`الملف ناقص (${length} de ~${c.expectedBytes} bytes)`); }
   if (length > maxBytes) { await res.body.cancel(); throw new TooBigError(); }
   const chunks: Buffer[] = [];
   let total = 0;
@@ -209,8 +209,8 @@ async function fetchLimited(c: Candidate, maxBytes: number): Promise<Buffer> {
     if (total > maxBytes) throw new TooBigError();
     chunks.push(Buffer.from(chunk));
   }
-  if (total < 10_000) throw new Error(`arquivo pequeno demais (${total} bytes)`);
-  if (isTruncated(total, c.expectedBytes)) throw new Error(`arquivo incompleto (${total} de ~${c.expectedBytes} bytes)`);
+  if (total < 10_000) throw new Error(`الملف صغير أوي (${total} bytes)`);
+  if (isTruncated(total, c.expectedBytes)) throw new Error(`الملف ناقص (${total} de ~${c.expectedBytes} bytes)`);
   return Buffer.concat(chunks);
 }
 
@@ -279,7 +279,7 @@ export async function downloadFromLink(link: FoundLink, options: LinkDownloadOpt
       if (!candidates.length) throw new Error('لا فيديو في النتيجة');
     } catch (error) {
       if (error instanceof LinkError) { userError ??= error; continue; }
-      log(`${source.name} falhou: ${error instanceof Error ? error.message : error}`);
+      log(`${source.name} فشل: ${error instanceof Error ? error.message : error}`);
       continue;
     }
     for (const candidate of candidates.slice(0, 3)) {
@@ -291,12 +291,12 @@ export async function downloadFromLink(link: FoundLink, options: LinkDownloadOpt
           if (clip) {
             try {
               return { buffer: await fetchClip(candidate, clip, maxBytes), platform: link.platform, title: candidate.title, trimmed: true, startApplied: true };
-            } catch (cutError) { log(`${source.name}: corte falhou: ${cutError instanceof Error ? cutError.message : cutError}`); }
+            } catch (cutError) { log(`${source.name}: القص فشل: ${cutError instanceof Error ? cutError.message : cutError}`); }
           }
           continue;
         }
-        if (error instanceof Error && error.message.startsWith('arquivo incompleto')) blocked = true;
-        log(`${source.name}: download falhou: ${error instanceof Error ? error.message : error}`);
+        if (error instanceof Error && error.message.startsWith('الملف ناقص')) blocked = true;
+        log(`${source.name}: التنزيل فشل: ${error instanceof Error ? error.message : error}`);
       }
     }
   }
@@ -308,13 +308,13 @@ export async function downloadFromLink(link: FoundLink, options: LinkDownloadOpt
       return { buffer: await viaYtDlp(link.url, maxBytes, clip), platform: link.platform, trimmed: !!clip, startApplied: !!clip };
     } catch (error) {
       if (error instanceof TooBigError) tooBig = true;
-      else log(`yt-dlp falhou: ${error instanceof Error ? error.message : error}`);
+      else log(`yt-dlp فشل: ${error instanceof Error ? error.message : error}`);
     }
   }
 
-  if (blocked && !ytDlp) throw new LinkError('منع YouTube تنزيل هذا الفيديو. جرّب فيديو آخر؛ ومَن يدير البوت يحلّها بتثبيت yt-dlp.', 'LINK-BLOQUEADO');
-  if (tooBig) throw new ConversionError(`حجم الفيديو أكبر من ${Math.round(maxBytes / 1024 / 1024)} ميغابايت.`, 'TAMANHO');
-  throw new LinkError(linkFailMessage(link.platform, ytDlp), 'LINK-BAIXAR');
+  if (blocked && !ytDlp) throw new LinkError('منع YouTube تنزيل هذا الفيديو. جرّب فيديو آخر؛ ومَن يدير البوت يحلّها بتثبيت yt-dlp.', 'لينك-محجوب');
+  if (tooBig) throw new ConversionError(`حجم الفيديو أكبر من ${Math.round(maxBytes / 1024 / 1024)} ميغابايت.`, 'حجم');
+  throw new LinkError(linkFailMessage(link.platform, ytDlp), 'لينك-تنزيل');
 }
 
 /**
@@ -326,6 +326,6 @@ export function linkFailMessage(platform: Platform, ytDlp: boolean): string {
   if (platform !== 'instagram') return start + 'تأكد أن الرابط صحيح والفيديو عام.';
   return start + (ytDlp
     ? 'إن كان المنشور عامًا، يحلّها مَن يدير البوت بتحديث yt-dlp.'
-    : 'O Instagram bloqueia o baixador simples; quem cuida do bot resolve instalando o yt-dlp.');
+    : 'إنستجرام بيمنع التنزيل العادي؛ اللي بيدير البوت يحلّها بتثبيت yt-dlp.');
 }
 

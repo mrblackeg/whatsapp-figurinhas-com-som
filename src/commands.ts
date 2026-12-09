@@ -109,7 +109,7 @@ export const HELP_TEXT = [
   '_أرسل الأمر مع الوسائط، أو رُدّ به على الوسائط._',
   '',
   '',
-  '📖 *Mais:* `!ajuda link` · `!ajuda trecho` · `!ajuda limites` · `!ajuda اختصارات`',
+  '📖 *المزيد:* `!مساعدة رابط` · `!مساعدة مقطع` · `!مساعدة حدود` · `!مساعدة اختصارات`',
 ].join('\n');
 
 /** Linha a mais no menu para os adms do grupo. */

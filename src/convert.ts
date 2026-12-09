@@ -126,8 +126,8 @@ function checkResolution(info: { width?: number; height?: number }, maxPixels: n
 }
 
 function checkInput(input: Buffer): void {
-  if (!input.length) throw new ConversionError('O arquivo veio vazio.', 'ARQUIVO-VAZIO');
-  if (input.length > MAX_INPUT_BYTES) throw new ConversionError('O arquivo passa de 16 MB.', 'TAMANHO');
+  if (!input.length) throw new ConversionError('الملف وصل فاضي.', 'ملف-فاضي');
+  if (input.length > MAX_INPUT_BYTES) throw new ConversionError('الملف أكبر من 16 ميجا.', 'حجم');
 }
 
 /** Primeira etapa: só ajusta o enquadramento (o resto fica para os degraus). */
@@ -176,8 +176,8 @@ async function extractAudio(source: string, start: number, seconds: number, outp
     '-af', `aresample=async=1:first_pts=0,afade=t=in:d=0.02,afade=t=out:st=${fadeOut}:d=0.12,volumedetect`,
     '-c:a', 'libopus', '-b:a', '64k', '-application', 'audio', '-map_metadata', '-1', '-f', 'ogg', output], 60_000);
   const audio = await readFile(output);
-  if (!audio.length) throw new ConversionError('الصوت خرج فارغًا.', 'AUDIO');
-  if (audio.length > MAX_AUDIO_BYTES) throw new ConversionError('الصوت أصبح أكبر من المسموح.', 'AUDIO');
+  if (!audio.length) throw new ConversionError('الصوت خرج فارغًا.', 'صوت');
+  if (audio.length > MAX_AUDIO_BYTES) throw new ConversionError('الصوت أصبح أكبر من المسموح.', 'صوت');
   const raw = /max_volume:\s*(-?[\d.]+|-inf) dB/.exec(stderr)?.[1];
   const maxVolume = raw === '-inf' ? -Infinity : Number(raw);
   return { audio, silent: raw !== undefined && maxVolume <= SILENCE_DB };
@@ -192,7 +192,7 @@ export async function normalizeStickerAudio(input: Buffer): Promise<{ audio: Buf
     const source = join(dir, 'entrada'), output = join(dir, 'som.ogg');
     await writeFile(source, input);
     const info = await probe(source);
-    if (!info.hasAudio) throw new ConversionError('ملف الصوت لا يحتوي صوتًا.', 'AUDIO');
+    if (!info.hasAudio) throw new ConversionError('ملف الصوت لا يحتوي صوتًا.', 'صوت');
     const seconds = Math.min(MAX_SOUND_SECONDS, info.durationSec ?? MAX_SOUND_SECONDS);
     const { audio } = await extractAudio(source, 0, seconds, output);
     return { audio, durationMs: Math.round(seconds * 1000) };
@@ -226,7 +226,7 @@ export async function createStaticSticker(input: Buffer, fit: FitMode = 'cortar'
     const source = join(dir, 'entrada'), output = join(dir, 'figurinha.webp');
     await writeFile(source, input);
     const info = await probe(source);
-    if (!info.hasVideo) throw new ConversionError('لم أجد صورة في هذا الملف.', 'SEM-IMAGEM');
+    if (!info.hasVideo) throw new ConversionError('لم أجد صورة في هذا الملف.', 'مفيش-صورة');
     checkResolution(info, MAX_IMAGE_PIXELS, 'صورة');
     const S = STICKER_SIZE;
     const filter = fit === 'cortar'
@@ -241,7 +241,7 @@ export async function createStaticSticker(input: Buffer, fit: FitMode = 'cortar'
         return { sticker, animated: false, durationMs: 0, trimmed: false, hasAudio: false };
       }
     }
-    throw new ConversionError('لم أستطع تصغير الملصق إلى أقل من 100 كيلوبايت.', 'LIMITE-100KB');
+    throw new ConversionError('لم أستطع تصغير الملصق إلى أقل من 100 كيلوبايت.', 'حد-100ك');
   });
 }
 
@@ -265,18 +265,18 @@ export async function createAnimatedSticker(input: Buffer, options: StickerOptio
     const source = join(dir, 'entrada'), base = join(dir, 'base.mkv');
     await writeFile(source, input);
     const info = await timed('analisar', () => probe(source));
-    if (!info.hasVideo) throw new ConversionError('لم أجد فيديو في هذا الملف.', 'SEM-VIDEO');
+    if (!info.hasVideo) throw new ConversionError('لم أجد فيديو في هذا الملف.', 'مفيش-فيديو');
     checkResolution(info, MAX_VIDEO_PIXELS, 'فيديو');
     const start = Math.max(0, options.startSeconds ?? 0);
     const total = info.durationSec;
     if (total !== undefined && start > 0 && start > total - 0.2)
-      throw new ConversionError(`مدة الفيديو ${formatSeconds(total)} فقط. اختر بداية قبل ذلك.`, 'TRECHO');
+      throw new ConversionError(`مدة الفيديو ${formatSeconds(total)} فقط. اختر بداية قبل ذلك.`, 'مقطع');
     // Os limites maiores só valem quando o som vai junto; vídeo sem faixa de áudio sai como figurinha comum.
     const sound = !!options.withAudio && info.hasAudio;
     const limit = (sound ? MAX_SOUND_BYTES : MAX_ANIMATED_BYTES) - METADATA_RESERVE;
     const wanted = Math.min(sound ? MAX_SOUND_SECONDS : MAX_SECONDS, options.maxSeconds ?? DEFAULT_SECONDS);
     const seconds = Math.min(wanted, (total ?? start + wanted) - start);
-    if (seconds < 0.2) throw new ConversionError('المقطع قصير جدًا (الحد الأدنى 0.2 ثانية).', 'TRECHO');
+    if (seconds < 0.2) throw new ConversionError('المقطع قصير جدًا (الحد الأدنى 0.2 ثانية).', 'مقطع');
 
     // Áudio em paralelo com todo o trabalho de imagem. Falha no áudio não derruba a figurinha.
     const audioTask = options.withAudio && info.hasAudio
@@ -295,7 +295,7 @@ export async function createAnimatedSticker(input: Buffer, options: StickerOptio
       '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '10', '-pix_fmt', 'yuv444p', base], 120_000)
       .catch((error: unknown) => {
         throw error instanceof ToolError && !/não foi encontrado/.test(error.message)
-          ? new ConversionError('لم أستطع قراءة الفيديو. ربما تالف أو بصيغة غير مدعومة.', 'ARQUIVO-ILEGIVEL') : error;
+          ? new ConversionError('لم أستطع قراءة الفيديو. ربما تالف أو بصيغة غير مدعومة.', 'ملف-مش-مقروء') : error;
       }));
     const baseInfo = await probe(base);
     const w = baseInfo.width ?? STICKER_SIZE, h = baseInfo.height ?? STICKER_SIZE;
@@ -346,12 +346,12 @@ export async function createAnimatedSticker(input: Buffer, options: StickerOptio
     const sticker = chosen && withMetadata(await readFile(chosen.output), options.meta);
     const fps = chosen ? Math.min(LADDER[chosen.i]![0], baseFps) : baseFps;
     if (!sticker) throw sound
-      ? new ConversionError('لم أستطع تصغير الحركة إلى أقل من 1 ميغابايت. جرّب مقطعًا أقصر.', 'LIMITE-1MB')
-      : new ConversionError('لم أستطع تصغير الحركة إلى أقل من 500 كيلوبايت. جرّب مقطعًا أقصر.', 'LIMITE-500KB');
+      ? new ConversionError('لم أستطع تصغير الحركة إلى أقل من 1 ميغابايت. جرّب مقطعًا أقصر.', 'حد-1م')
+      : new ConversionError('لم أستطع تصغير الحركة إلى أقل من 500 كيلوبايت. جرّب مقطعًا أقصر.', 'حد-500ك');
 
     const webp = inspectWebp(sticker);
-    if (!webp.animated || webp.frames < 2) throw new ConversionError('هذا الفيديو قصير جدًا أو ثابت جدًا ليصبح حركة.', 'ANIMACAO');
-    if (webp.width !== STICKER_SIZE || webp.height !== STICKER_SIZE) throw new ToolError(`Figurinha saiu com ${webp.width}×${webp.height}.`);
+    if (!webp.animated || webp.frames < 2) throw new ConversionError('هذا الفيديو قصير جدًا أو ثابت جدًا ليصبح حركة.', 'حركة');
+    if (webp.width !== STICKER_SIZE || webp.height !== STICKER_SIZE) throw new ToolError(`الملصق طلع بـ ${webp.width}×${webp.height}.`);
 
     const audio = await audioTask;
     return {

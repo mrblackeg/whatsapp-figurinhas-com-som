@@ -27,19 +27,19 @@ test('cada tipo de erro vira um código curto e uma mensagem amigável', () => {
   const cases: [unknown, string][] = [
     [new ConversionError('O arquivo passa de 16 MB.', 'TAMANHO'), 'TAMANHO'],
     [new LinkError('Esse TikTok é um post de fotos.', 'LINK-FOTOS'), 'LINK-FOTOS'],
-    [new DownloadError('403'), 'WA-DOWNLOAD'],
-    [new TimeoutError('Passou de 180 s.'), 'DEMOROU'],
-    [errno('ENOSPC'), 'DISCO-CHEIO'],
-    [errno('ENOMEM'), 'MEMORIA'],
-    [new ToolError('"ffmpeg" não foi encontrado.'), 'FFMPEG-FALTA'],
-    [new ToolError('ffmpeg passou do tempo limite (60 s).'), 'FFMPEG-TEMPO'],
-    [new ToolError('ffmpeg falhou: Invalid data'), 'FFMPEG'],
-    [new SendError('falhou', { cause: errno('ECONNRESET') }), 'ENVIO-REDE'],
-    [new SendError('not-acceptable'), 'ENVIO'],
-    [new TypeError('fetch failed', { cause: errno('ENOTFOUND') }), 'REDE'],
-    [new Error('Connection Closed'), 'REDE'],
-    [new Error('algo estranho'), 'INTERNO'],
-    ['nem é um Error', 'INTERNO'],
+    [new DownloadError('403'), 'تنزيل-واتساب'],
+    [new TimeoutError('عدّى 180 ث.'), 'وقت-طويل'],
+    [errno('ENOSPC'), 'مساحة-الجهاز'],
+    [errno('ENOMEM'), 'ذاكرة'],
+    [new ToolError('"ffmpeg" غير موجود. ثبّت FFmpeg وأضفه إلى PATH.'), 'تحويل-مفقود'],
+    [new ToolError('ffmpeg عدّى الوقت المسموح (60 s).'), 'تحويل-وقت'],
+    [new ToolError('ffmpeg فشل: Invalid data'), 'تحويل'],
+    [new SendError('فشل', { cause: errno('ECONNRESET') }), 'إرسال-شبكة'],
+    [new SendError('not-acceptable'), 'إرسال'],
+    [new TypeError('fetch failed', { cause: errno('ENOTFOUND') }), 'شبكة'],
+    [new Error('Connection Closed'), 'شبكة'],
+    [new Error('حاجة غريبة'), 'داخلي'],
+    ['ولا Error خالص', 'داخلي'],
   ];
   for (const [error, code] of cases) {
     const result = classifyError(error);
@@ -51,20 +51,20 @@ test('cada tipo de erro vira um código curto e uma mensagem amigável', () => {
 test('registro de erros: grava, lista, acha pela ref e sobrevive a reinício', async t => {
   const dir = await tempDir(t);
   const log = new ErrorLog(dir);
-  const first = log.record(new ToolError('ffmpeg falhou: x'), '!som', { comando: '!som', tamanhoKB: 900, vazio: undefined });
-  const second = log.record(new Error('outro'), '!fig', undefined, { code: 'SOM-RECUSADO' });
+  const first = log.record(new ToolError('ffmpeg فشل: x'), '!som', { comando: '!som', tamanhoKB: 900, vazio: undefined });
+  const second = log.record(new Error('outro'), '!fig', undefined, { code: 'صوت-مرفوض' });
   assert.match(first.ref, /^[0-9a-f]{6}$/);
-  assert.equal(first.code, 'FFMPEG');
-  assert.equal(second.code, 'SOM-RECUSADO');
+  assert.equal(first.code, 'تحويل');
+  assert.equal(second.code, 'صوت-مرفوض');
   assert.deepEqual(log.list().map(e => e.ref), [second.ref, first.ref]);
-  assert.equal(log.find(`#${first.ref.toUpperCase()}`)?.code, 'FFMPEG');
+  assert.equal(log.find(`#${first.ref.toUpperCase()}`)?.code, 'تحويل');
   assert.ok(!('vazio' in (first.context ?? {})));
 
   const reopened = new ErrorLog(dir);
   assert.equal(reopened.find(first.ref)?.where, '!som');
-  assert.match(formatErrorList(reopened.list()), /FFMPEG.*ref/);
+  assert.match(formatErrorList(reopened.list()), /تحويل.*مرجع/);
   assert.match(formatErrorDetail(first), /tamanhoKB=900/);
-  assert.equal(formatErrorList([]), 'Nenhum erro registrado. 🎉');
+  assert.equal(formatErrorList([]), 'مفيش أخطاء متسجلة. 🎉');
   // Nada de telefone no arquivo: só o que foi passado no contexto.
   assert.doesNotMatch(await readFile(join(dir, 'erros.jsonl'), 'utf8'), /@s\.whatsapp\.net/);
 });

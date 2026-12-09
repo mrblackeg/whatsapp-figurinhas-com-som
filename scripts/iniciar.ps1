@@ -15,7 +15,7 @@ function Escrever-Ok($texto) { Write-Host "   OK: $texto" -ForegroundColor Green
 function Escrever-Aviso($texto) { Write-Host "   $texto" -ForegroundColor Yellow }
 function Parar-Com-Erro($texto) {
   Write-Host "`n$texto" -ForegroundColor Red
-  if (-not $SoPreparar) { Read-Host "`nAperte Enter para fechar" | Out-Null }
+  if (-not $SoPreparar) { Read-Host "`nاضغط Enter عشان تقفل" | Out-Null }
   exit 1
 }
 # Windows 10 antigo ainda oferece TLS 1.0 por padrão, e os sites de download recusam.
@@ -53,8 +53,8 @@ function Ativar-Winget {
   return (Tem-Comando 'winget')
 }
 function Instalar-Com-Winget($id, $nome) {
-  if (-not (Ativar-Winget)) { Escrever-Aviso "Este Windows não tem o winget; vou baixar o $nome direto do site oficial."; return }
-  Escrever-Aviso "Instalando $nome (pode pedir permissão do Windows)..."
+  if (-not (Ativar-Winget)) { Escrever-Aviso "ويندوز ده مفيهوش winget؛ هنزّل $nome من الموقع الرسمي على طول."; return }
+  Escrever-Aviso "بثبّت $nome (ممكن يطلب إذن ويندوز)..."
   winget install -e --id $id --accept-package-agreements --accept-source-agreements --silent
   Atualizar-Path
 }
@@ -71,7 +71,7 @@ function Conferir-Sha256($arquivo, $somas, $nome) {
   $linha = ($somas -split "`n") | Where-Object { $_.Trim() -and (-not $nome -or $_ -match "\s\*?$([regex]::Escape($nome))\s*$") } | Select-Object -First 1
   $esperado = if ($linha) { ($linha.Trim() -split '\s+')[0] } else { '' }
   $real = (Get-FileHash -LiteralPath $arquivo -Algorithm SHA256).Hash
-  if (-not $esperado -or $real -ne $esperado.ToUpper()) { throw 'o arquivo baixado não confere (SHA-256 diferente)' }
+  if (-not $esperado -or $real -ne $esperado.ToUpper()) { throw 'الملف اللي نزل مش مطابق (SHA-256 مختلف)' }
 }
 # Extrai um .zip e deixa o conteúdo da pasta de dentro em $destino (substituindo a versão anterior).
 function Extrair-Zip($zip, $destino) {
@@ -102,7 +102,7 @@ function Baixar-Node-Portatil {
 }
 # FFmpeg completo portátil: build "essentials" do gyan.dev (o mesmo autor do pacote do winget), conferido pelo .sha256 de lá.
 function Baixar-FFmpeg-Portatil {
-  Escrever-Aviso 'Baixando o FFmpeg de gyan.dev (uns 100 MB, pode demorar)...'
+  Escrever-Aviso 'بنزّل FFmpeg من gyan.dev (حوالي 100 ميجا، ممكن ياخد وقت)...'
   New-Item -ItemType Directory -Force $Ferramentas | Out-Null
   $url = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
   $zip = Join-Path $Ferramentas 'ffmpeg.zip'
@@ -144,7 +144,7 @@ function Versao-Node {
 }
 
 Write-Host '=============================================' -ForegroundColor Green
-Write-Host '   Figurinhas com som para WhatsApp' -ForegroundColor Green
+Write-Host '   ملصقات بالصوت لواتساب' -ForegroundColor Green
 Write-Host '=============================================' -ForegroundColor Green
 
 # 1. Node.js 22.12+
@@ -152,15 +152,15 @@ Escrever-Passo 'Conferindo o Node.js'
 $minimo = [version]'22.12.0'
 $versao = Versao-Node
 if (-not $versao -or $versao -lt $minimo) {
-  if ($versao) { Escrever-Aviso "Node.js $versao é antigo (precisa de $minimo ou mais novo)." }
+  if ($versao) { Escrever-Aviso "Node.js $versao قديم (محتاج $minimo أو أحدث)." }
   Instalar-Com-Winget 'OpenJS.NodeJS.LTS' 'Node.js'
   $versao = Versao-Node
   if (-not $versao -or $versao -lt $minimo) {
-    try { Baixar-Node-Portatil } catch { Escrever-Aviso "Não consegui baixar o Node.js: $($_.Exception.Message)" }
+    try { Baixar-Node-Portatil } catch { Escrever-Aviso "مقدرتش أنزّل Node.js: $($_.Exception.Message)" }
     $versao = Versao-Node
   }
   if (-not $versao -or $versao -lt $minimo) {
-    Parar-Com-Erro "Não encontrei o Node.js. Reinicie o computador e abra o INICIAR-WINDOWS.bat de novo. Se continuar, baixe a versão LTS em https://nodejs.org, instale e rode de novo."
+    Parar-Com-Erro "مش لاقي Node.js. اعمل ريستارت للكمبيوتر وافتح INICIAR-WINDOWS.bat تاني. لو فضلت المشكلة، نزّل نسخة LTS من https://nodejs.org وثبّتها وشغّله تاني."
   }
 }
 Escrever-Ok "Node.js $versao"
@@ -175,10 +175,10 @@ function FFmpeg-Completo {
 if (-not (FFmpeg-Completo)) {
   Instalar-Com-Winget 'Gyan.FFmpeg' 'FFmpeg'
   if (-not (FFmpeg-Completo)) {
-    try { Baixar-FFmpeg-Portatil } catch { Escrever-Aviso "Não consegui baixar o FFmpeg: $($_.Exception.Message)" }
+    try { Baixar-FFmpeg-Portatil } catch { Escrever-Aviso "مقدرتش أنزّل FFmpeg: $($_.Exception.Message)" }
   }
   if (-not (FFmpeg-Completo)) {
-    Parar-Com-Erro "O FFmpeg não ficou disponível. Feche esta janela e abra o INICIAR-WINDOWS.bat de novo (o Windows às vezes só enxerga programas novos numa janela nova)."
+    Parar-Com-Erro "FFmpeg مابقاش متاح. اقفل النافذة دي وافتح INICIAR-WINDOWS.bat تاني (ويندوز ساعات مابيشوفش البرامج الجديدة غير في نافذة جديدة)."
   }
 }
 Escrever-Ok 'FFmpeg completo'
@@ -186,7 +186,7 @@ Escrever-Ok 'FFmpeg completo'
 # 2b. yt-dlp (opcional): reserva para links do Instagram e do YouTube que os baixadores simples não conseguem.
 # Fica velho rápido (os sites mudam), então é atualizado a cada abertura: -U no executável, pip se veio pelo pip.
 if (-not (Tem-Comando 'yt-dlp')) {
-  Escrever-Aviso 'Instalando o yt-dlp (reserva para links do Instagram, do YouTube e do X)...'
+  Escrever-Aviso 'بثبّت yt-dlp (احتياطي لروابط إنستجرام ويوتيوب وX)...'
   if (Tem-Comando 'winget') {
     try { winget install -e --id yt-dlp.yt-dlp --accept-package-agreements --accept-source-agreements --silent | Out-Null; Atualizar-Path } catch { }
   }
@@ -196,7 +196,7 @@ if (-not (Tem-Comando 'yt-dlp')) {
   cmd /c 'yt-dlp -U >nul 2>&1'
   if ($LASTEXITCODE -ne 0 -and (Tem-Comando 'python')) { cmd /c 'python -m pip install -q -U yt-dlp >nul 2>&1' }
 }
-if (Tem-Comando 'yt-dlp') { Escrever-Ok 'yt-dlp disponível' } else { Escrever-Aviso 'Sem o yt-dlp (opcional): links do Instagram e alguns do YouTube podem falhar.' }
+if (Tem-Comando 'yt-dlp') { Escrever-Ok 'yt-dlp موجود' } else { Escrever-Aviso 'Sem o yt-dlp (opcional): links do Instagram e alguns do YouTube podem falhar.' }
 
 # 3. Dependências do projeto
 Escrever-Passo 'Instalando as dependências do bot'
@@ -204,7 +204,7 @@ $precisaInstalar = -not (Test-Path 'node_modules') -or
   ((Get-Item 'package-lock.json').LastWriteTime -gt (Get-Item 'node_modules').LastWriteTime)
 if ($precisaInstalar) {
   npm ci --no-audit --no-fund
-  if ($LASTEXITCODE -ne 0) { Parar-Com-Erro 'A instalação das dependências falhou. Confira sua internet e rode de novo.' }
+  if ($LASTEXITCODE -ne 0) { Parar-Com-Erro 'تثبيت الحزم فشل. اتأكد من النت وشغّله تاني.' }
   (Get-Item 'node_modules').LastWriteTime = Get-Date
 }
 Escrever-Ok 'dependências prontas'
@@ -214,26 +214,26 @@ Escrever-Passo 'Conferindo a configuração (.env)'
 if (-not (Test-Path '.env')) {
   Copy-Item '.env.example' '.env'
   if (-not $SoPreparar) {
-    $nome = Read-Host '   Nome que vai aparecer nas figurinhas (Enter para "حوده حمودي💋")'
+    $nome = Read-Host '   الاسم اللي هيظهر على الملصقات (Enter = "حوده حمودي💋")'
     if ($nome.Trim()) {
       $conteudo = (Get-Content '.env' -Raw -Encoding UTF8) -replace '(?m)^STICKER_PACK_NAME=.*$', "STICKER_PACK_NAME=$($nome.Trim())"
       [IO.File]::WriteAllText((Join-Path (Get-Location) '.env'), $conteudo, (New-Object System.Text.UTF8Encoding $false))
     }
   }
-  Escrever-Ok '.env criado (dá para mudar depois abrindo o arquivo .env no Bloco de Notas)'
+  Escrever-Ok '‏.env اتعمل (تقدر تغيّره بعدين من ملف .env في Notepad)'
 } else {
-  Escrever-Ok '.env já existe'
+  Escrever-Ok '‏.env موجود بالفعل'
 }
 
-if ($SoPreparar) { Escrever-Ok 'tudo pronto (modo -SoPreparar: o bot não foi ligado)'; exit 0 }
+if ($SoPreparar) { Escrever-Ok 'كله جاهز (وضع -SoPreparar: البوت ماشتغلش)'; exit 0 }
 
 # 5. Ligar o bot
 Escrever-Passo 'Ligando o bot'
 if (-not (Test-Path 'sessao\creds.json')) {
-  Write-Host '   Na primeira vez, o navegador vai abrir com um QR code.' -ForegroundColor White
-  Write-Host '   No celular do bot: WhatsApp > Configurações > Aparelhos conectados > Conectar um aparelho.' -ForegroundColor White
+  Write-Host '   أول مرة المتصفح هيفتح برمز QR.' -ForegroundColor White
+  Write-Host '   على موبايل البوت: واتساب > الإعدادات > الأجهزة المرتبطة > ربط جهاز.' -ForegroundColor White
 }
-Write-Host '   Para desligar o bot, feche esta janela ou aperte Ctrl + C.' -ForegroundColor White
+Write-Host '   عشان تقفل البوت، اقفل النافذة دي أو اضغط Ctrl + C.' -ForegroundColor White
 $env:ABRIR_QR = 'true'
 npm start --silent
-if ($LASTEXITCODE -ne 0) { Read-Host "`nO bot parou com erro. Aperte Enter para fechar" | Out-Null }
+if ($LASTEXITCODE -ne 0) { Read-Host "`nالبوت وقف بخطأ. اضغط Enter عشان تقفل" | Out-Null }

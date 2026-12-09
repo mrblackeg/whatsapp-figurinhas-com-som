@@ -58,7 +58,7 @@ test('nota quando o download veio cortado (bloqueio do YouTube)', () => {
 test('falha no Instagram aponta para o yt-dlp, não para o post', () => {
   // O Instagram recusa a consulta anônima (401) até em post público: quem resolve é o yt-dlp, instalado e atualizado.
   const semYtDlp = linkFailMessage('instagram', false);
-  assert.match(semYtDlp, /instalando o yt-dlp/);
+  assert.match(semYtDlp, /بتثبيت yt-dlp/);
   assert.doesNotMatch(semYtDlp, /conta privada/);
   assert.match(linkFailMessage('instagram', true), /بتحديث yt-dlp/);
   assert.match(linkFailMessage('tiktok', false), /تأكد أن الرابط صحيح/);

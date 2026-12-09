@@ -129,7 +129,7 @@ async function fetchChecked(url: string, accept: string): Promise<Response> {
     headers: { 'User-Agent': 'whatsapp-figurinhas-com-som-updater', Accept: accept },
     signal: AbortSignal.timeout(120_000),
   });
-  if (!response.ok) throw new UpdateError(`GitHub respondeu ${response.status} para ${new URL(url).pathname}`);
+  if (!response.ok) throw new UpdateError(`GitHub ردّ بـ ${response.status} على ${new URL(url).pathname}`);
   return response;
 }
 

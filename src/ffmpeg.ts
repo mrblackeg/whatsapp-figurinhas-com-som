@@ -8,7 +8,7 @@ import { join } from 'node:path';
  * na resposta ("erro TAMANHO") para quem cuida do bot achar o problema no registro de erros.
  */
 export class ConversionError extends Error {
-  constructor(message: string, readonly code = 'CONVERSAO') { super(message); }
+  constructor(message: string, readonly code = 'تحويل') { super(message); }
 }
 
 /** Falha interna de uma ferramenta (FFmpeg/ffprobe). A mensagem é técnica, só para o log. */
@@ -27,8 +27,8 @@ export function runFull(file: string, args: string[], timeoutMs = 60_000): Promi
         if (!error) { resolve({ stdout, stderr }); return; }
         const code = (error as NodeJS.ErrnoException).code;
         if (code === 'ENOENT') reject(new ToolError(`"${file}" غير موجود. ثبّت FFmpeg وأضفه إلى PATH.`));
-        else if ((error as { killed?: boolean }).killed) reject(new ToolError(`${file} passou do tempo limite (${timeoutMs / 1000} s).`));
-        else reject(new ToolError(`${file} falhou: ${String(stderr || error.message).trim().slice(-500)}`));
+        else if ((error as { killed?: boolean }).killed) reject(new ToolError(`${file} عدّى الوقت المسموح (${timeoutMs / 1000} s).`));
+        else reject(new ToolError(`${file} فشل: ${String(stderr || error.message).trim().slice(-500)}`));
       });
   });
 }
@@ -66,7 +66,7 @@ export async function probe(path: string): Promise<MediaInfo> {
       'format=duration:stream=codec_type,width,height,avg_frame_rate', '-of', 'json', path], 20_000)).stdout;
   } catch (error) {
     if (error instanceof ToolError && /não foi encontrado/.test(error.message)) throw error;
-    throw new ConversionError('لم أستطع قراءة هذا الملف. ربما تالف أو بصيغة غير مدعومة.', 'ARQUIVO-ILEGIVEL');
+    throw new ConversionError('لم أستطع قراءة هذا الملف. ربما تالف أو بصيغة غير مدعومة.', 'ملف-مش-مقروء');
   }
   const data = JSON.parse(out) as {
     streams?: { codec_type?: string; width?: number; height?: number; avg_frame_rate?: string }[];

@@ -99,7 +99,7 @@ test('vídeo pesado (mais longo que 3 s, muito movimento) cabe em 500 KB e usa a
 
 test('arquivo que não é vídeo vira erro amigável', async () => {
   await assert.rejects(createAnimatedSticker(Buffer.from('isto não é um vídeo'.repeat(50))), ConversionError);
-  await assert.rejects(createAnimatedSticker(Buffer.alloc(0)), /vazio/);
+  await assert.rejects(createAnimatedSticker(Buffer.alloc(0)), /فاضي/);
 });
 
 test('foto vira figurinha estática 512×512 até 100 KB', async () => {

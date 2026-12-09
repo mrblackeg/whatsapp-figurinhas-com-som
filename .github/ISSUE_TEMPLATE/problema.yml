@@ -1,62 +1,62 @@
-name: 🐞 Problema
-description: O bot deu erro, não respondeu ou a figurinha saiu errada.
+name: 🐞 مشكلة
+description: البوت عمل خطأ، ماردّش، أو الملصق طلع غلط.
 labels: [problema]
 body:
   - type: markdown
     attributes:
       value: |
-        Obrigado por avisar! Com as respostas abaixo dá para achar o problema bem mais rápido.
-        **Nunca cole aqui o conteúdo da pasta `sessao/` nem do arquivo `.env`.**
+        شكرًا إنك بلّغت! بالإجابات دي أقدر أوصل للمشكلة أسرع بكتير.
+        **ماتحطّش هنا محتوى مجلد `sessao/` ولا ملف `.env` أبدًا.**
   - type: textarea
     id: o-que-houve
     attributes:
-      label: O que aconteceu?
-      description: O que você mandou para o bot, o que esperava e o que veio de volta.
-      placeholder: Mandei um vídeo de 8 s com !som e a figurinha chegou sem som.
+      label: إيه اللي حصل؟
+      description: بعت للبوت إيه، وكنت مستني إيه، واللي رجعلك إيه.
+      placeholder: بعت فيديو 8 ثواني بـ !ملصق والملصق وصل بدون صوت.
     validations:
       required: true
   - type: dropdown
     id: sistema
     attributes:
-      label: Onde o bot está rodando?
+      label: البوت شغال على إيه؟
       options:
-        - Windows
-        - Linux
-        - macOS
-        - Termux (Android)
-        - Outro (servidor, Docker...)
+        - ويندوز
+        - لينكس
+        - ماك
+        - Termux (أندرويد)
+        - حاجة تانية (سيرفر، Docker...)
     validations:
       required: true
   - type: textarea
     id: status
     attributes:
-      label: Resultado do comando "status"
-      description: Digite `status` na janela do bot e cole o que aparecer (mostra a versão do bot, do Node e do FFmpeg; não mostra números).
+      label: نتيجة أمر "الحالة"
+      description: اكتب `الحالة` في نافذة البوت وانقل اللي هيظهر (بيوري نسخة البوت وNode وFFmpeg؛ ومابيوريش أرقام).
       render: text
     validations:
       required: true
   - type: textarea
     id: erro
     attributes:
-      label: Detalhes do erro
-      description: Se o bot respondeu com "erro XYZ · ref abc123", digite `erros abc123` na janela do bot e cole aqui.
+      label: تفاصيل الخطأ
+      description: لو البوت ردّ بـ "غلط XYZ · مرجع abc123"، اكتب `أخطاء abc123` في نافذة البوت وانقلها هنا.
       render: text
   - type: dropdown
     id: som
     attributes:
-      label: Se o problema é o som, onde ele não toca?
+      label: لو المشكلة في الصوت، الصوت مابيشتغلش فين؟
       options:
-        - Não é sobre o som
-        - Só no celular que é o próprio número do bot
-        - Em outros celulares também
-        - Só no WhatsApp Web / Desktop
-        - Não testei em outro aparelho
+        - مش عن الصوت
+        - بس على الموبايل اللي هو رقم البوت نفسه
+        - على موبايلات تانية كمان
+        - بس على واتساب ويب / ديسكتوب
+        - ماجربتش على جهاز تاني
   - type: dropdown
     id: instalacao
     attributes:
-      label: Como você instalou?
+      label: ثبّتته إزاي؟
       options:
-        - ZIP da página de versões (releases)
+        - ZIP من صفحة الإصدارات (releases)
         - git clone
         - INICIAR-WINDOWS.bat
         - iniciar-mac-linux.sh / iniciar-termux.sh

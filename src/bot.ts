@@ -11,6 +11,7 @@ import makeWASocket, {
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import {
+  normalizeKeywords,
   ADMIN_HELP_TEXT, allowedNumberWarnings, autoStickerMedia, choppyNotice, clipLength, commandArgument, findMedia, findMessageLink, findSticker, formatTime,
   GROUP_ADMIN_COMMANDS, GROUP_OWNER_COMMANDS, helpText, messageText, parseClip, parseCommand, parseFit, parseOnOff,
   parseStealArgs, parseUpdateAction, phoneVariants, STEAL_HELP, suggestCommand,
@@ -155,8 +156,8 @@ const queue = new FairQueue({
   parallel: MAX_PARALLEL, perPerson: PER_PERSON_PENDING, perChat: PER_CHAT_PENDING, maxTotal: MAX_PENDING,
   timeoutMs: JOB_TIMEOUT_MS + 60_000,
   onError: (error, job) => {
-    const entry = errorLog.record(error, 'fila', { pedido: job.id.slice(-8) });
-    logError(`pedido interrompido  ${entry.code} · ref ${entry.ref}`, error, technicalText(error));
+    const entry = errorLog.record(error, 'الطابور', { pedido: job.id.slice(-8) });
+    logError(`طلب اتقطع  ${entry.code} · مرجع ${entry.ref}`, error, technicalText(error));
   },
 });
 
@@ -224,7 +225,7 @@ async function groupMetadata(jid: string): Promise<GroupMetadata | undefined> {
 
 /** Nome do grupo para a janela do bot (sem emoji, que o cmd antigo não mostra). */
 async function groupName(jid: string): Promise<string> {
-  return plainName((await groupMetadata(jid))?.subject) || 'grupo';
+  return plainName((await groupMetadata(jid))?.subject) || 'مجموعة';
 }
 
 /** Quem mandou a mensagem é administrador do grupo? (O bot não precisa ser adm para saber.) */
@@ -261,7 +262,7 @@ async function allowed(message: WAMessage): Promise<boolean> {
   if (message.key.fromMe || !ALLOWED.size) return true;
   const phone = await senderPhone(message);
   const ok = !!phone && (ALLOWED.has(phone) || ADMIN.has(phone));
-  if (!ok && DEBUG) log.debug(`recusado: remetente ${phone ? `…${phone.slice(-4)} (${phone.length} dígitos) não está em ALLOWED_NUMBERS` : 'رقم غير معروف (@lid فقط، بلا تعيين إلى هاتف)'}`);
+  if (!ok && DEBUG) log.debug(`recusado: remetente ${phone ? `…${phone.slice(-4)} (${phone.length} رقم) مش في ALLOWED_NUMBERS` : 'رقم غير معروف (@lid فقط، بلا تعيين إلى هاتف)'}`);
   return ok;
 }
 
@@ -272,7 +273,7 @@ async function send(...args: Parameters<WASocket['sendMessage']>) {
 }
 
 async function reply(message: WAMessage, text: string): Promise<void> {
-  await send(message.key.remoteJid!, { text }, { quoted: message }).catch(error => log.warn('não consegui responder', technicalText(error)));
+  await send(message.key.remoteJid!, { text }, { quoted: message }).catch(error => log.warn('مقدرتش أرد', technicalText(error)));
 }
 
 async function react(message: WAMessage, emoji: string): Promise<void> {
@@ -293,7 +294,7 @@ async function retryOnce<T>(work: () => Promise<T>, label: string): Promise<T> {
   try { return await work(); }
   catch (error) {
     if (error instanceof ConversionError || error instanceof LinkError) throw error;
-    if (DEBUG) log.debug(`${label} falhou, tentando de novo: ${technicalText(error)}`);
+    if (DEBUG) log.debug(`${label} فشل، بحاول تاني: ${technicalText(error)}`);
     await wait(1500);
     return work();
   }
@@ -303,7 +304,7 @@ async function download(source: WAMessage): Promise<Buffer> {
   try {
     const buffer = await retryOnce(() => downloadMediaMessage(source, 'buffer',
       { options: { signal: AbortSignal.timeout(60_000) } }, { logger, reuploadRequest: socket.updateMediaMessage }), 'Download');
-    if (buffer.length > MAX_INPUT_BYTES) throw new ConversionError('O arquivo passa de 16 MB.', 'TAMANHO');
+    if (buffer.length > MAX_INPUT_BYTES) throw new ConversionError('الملف أكبر من 16 ميجا.', 'حجم');
     return buffer;
   } catch (error) {
     if (error instanceof ConversionError) throw error;
@@ -330,7 +331,7 @@ function reportError(error: unknown, where: string, options: ReportOptions = {})
     // Erro "do usuário" (arquivo grande, link privado...) sem pilha; o resto com a pilha (só com DEBUG).
     const userError = error instanceof ConversionError || error instanceof LinkError;
     logError(options.actor ? `${options.actor} usou ${where}` : where, userError ? undefined : error,
-      `${code} · ref ${entry.ref} · ${userError ? error.message : technicalText(error)}`);
+      `${code} · مرجع ${entry.ref} · ${userError ? error.message : technicalText(error)}`);
   }
   return { code, ref: entry.ref, user: classified.user, footer: errorFooter(code, entry.ref) };
 }
@@ -340,7 +341,7 @@ function reportError(error: unknown, where: string, options: ReportOptions = {})
 async function sendPlainSticker(message: WAMessage, result: StickerResult): Promise<void> {
   try {
     await retryOnce(() => send(message.key.remoteJid!,
-      { sticker: result.sticker, isAnimated: result.animated, width: 512, height: 512 }, { quoted: message }), 'Envio da figurinha');
+      { sticker: result.sticker, isAnimated: result.animated, width: 512, height: 512 }, { quoted: message }), 'إرسال الملصق');
   } catch (error) {
     throw new SendError(technicalText(error), { cause: error });
   }
@@ -354,8 +355,8 @@ async function trySoundSticker(message: WAMessage, media: { gif: boolean }, resu
   if (!result.hasAudio) return { sent: false, notice: media.gif ? 'GIF بلا صوت، لذلك أرسلته بدون صوت.' : 'هذا الفيديو بلا صوت، لذلك أرسلته بدون صوت.' };
   if (result.audioSilent) return { sent: false, notice: 'صوت هذا الفيديو صامت، لذلك أرسلته بدون صوت.' };
   if (!result.audio) {
-    const { footer, code, ref } = reportError(result.audioError ?? new Error('صوت فارغ'), '!ملصق (استخراج الصوت)', { context, code: 'AUDIO', silent: true });
-    return { sent: false, notice: `لم أستطع استخراج صوت هذا الفيديو، لذلك أرسلته بدون صوت. ${footer}`, issue: `${code} · ref ${ref}` };
+    const { footer, code, ref } = reportError(result.audioError ?? new Error('صوت فارغ'), '!ملصق (استخراج الصوت)', { context, code: 'صوت', silent: true });
+    return { sent: false, notice: `لم أستطع استخراج صوت هذا الفيديو، لذلك أرسلته بدون صوت. ${footer}`, issue: `${code} · مرجع ${ref}` };
   }
   let attempt = 0;
   try {
@@ -366,18 +367,18 @@ async function trySoundSticker(message: WAMessage, media: { gif: boolean }, resu
         sticker: result.sticker, audio: result.audio!, durationMs: result.durationMs, quoted: message,
         uploadedAudio: attempt++ === 0 ? uploadedAudio : undefined,
       });
-    }, 'Envio com som');
+    }, 'إرسال بصوت');
     soundMemory.remember(sent.id, sent.audio);
     return { sent: true };
   } catch (error) {
-    const { footer, code, ref } = reportError(new SendError(technicalText(error), { cause: error }), '!som (envio com som)',
-      { context, code: 'SOM-RECUSADO', silent: true });
-    return { sent: false, notice: `رفض واتساب النسخة بالصوت، لذلك أرسلتها بدون صوت. ${footer}`, issue: `${code} · ref ${ref}` };
+    const { footer, code, ref } = reportError(new SendError(technicalText(error), { cause: error }), '!ملصق (إرسال بصوت)',
+      { context, code: 'صوت-مرفوض', silent: true });
+    return { sent: false, notice: `رفض واتساب النسخة بالصوت، لذلك أرسلتها بدون صوت. ${footer}`, issue: `${code} · مرجع ${ref}` };
   }
 }
 
 async function linkDownload(link: FoundLink, maxBytes: number, clip: LinkClip) {
-  return downloadFromLink(link, { maxBytes, clip, log: DEBUG ? m => log.debug(`link: ${m}`) : undefined });
+  return downloadFromLink(link, { maxBytes, clip, log: DEBUG ? m => log.debug(`لينك: ${m}`) : undefined });
 }
 
 /** Aviso sobre o trecho usado ("Usei de 0:42 a 0:52."), quando não foi o vídeo inteiro desde o começo. */
@@ -409,8 +410,8 @@ async function stickerSound(source: StickerSource, name: string, context: ErrorC
   return downloadMediaMessage({ key: source.message.key, message: { audioMessage } }, 'buffer',
     { options: { signal: AbortSignal.timeout(60_000) } }, { logger, reuploadRequest: socket.updateMediaMessage })
     .catch((error: unknown) => {
-      const { footer } = reportError(new DownloadError(technicalText(error), { cause: error }), `${name} (som)`,
-        { context, code: 'WA-DOWNLOAD', silent: true });
+      const { footer } = reportError(new DownloadError(technicalText(error), { cause: error }), `${name} (بصوت)`,
+        { context, code: 'تنزيل-واتساب', silent: true });
       notices.push(`لم أستطع تنزيل صوت هذا الملصق، لذلك ${whatHappens}. ${footer}`);
       return undefined;
     });
@@ -427,8 +428,8 @@ async function handleSteal(job: PendingJob): Promise<void> {
   const late = Date.now() - job.sentAt > LATE_MS;
   const context: ErrorContext = {
     comando: name,
-    origem: source.audio ? 'figurinha com som' : source.animated ? 'figurinha animada' : 'figurinha',
-    conversa: isGroup(message.key.remoteJid) ? 'grupo' : 'privado',
+    origem: source.audio ? 'ملصق بصوت' : source.animated ? 'ملصق متحرك' : 'ملصق',
+    conversa: isGroup(message.key.remoteJid) ? 'مجموعة' : 'خاص',
   };
   void react(message, '⏳');
 
@@ -436,14 +437,14 @@ async function handleSteal(job: PendingJob): Promise<void> {
     const webp = await download(source.message);
     let info: ReturnType<typeof inspectWebp>;
     try { info = inspectWebp(webp); }
-    catch { throw new ConversionError('هذا الملصق بصيغة لا أستطيع فتحها.', 'ARQUIVO-ILEGIVEL'); }
+    catch { throw new ConversionError('هذا الملصق بصيغة لا أستطيع فتحها.', 'ملف-مش-مقروء'); }
     // Mantém os emojis que a figurinha já tinha (o WhatsApp usa nas sugestões).
     let emojis: string[] | undefined;
     try { const old = readStickerMetadata(webp)?.emojis; if (Array.isArray(old)) emojis = old.filter((e): e is string => typeof e === 'string'); }
     catch { /* sem metadados antigos */ }
     const sticker = addStickerMetadata(webp, { packName: names.pack, publisher: names.author ?? '', emojis });
     const notices: string[] = late ? [LATE_TEXT] : [];
-    const audio = await stickerSound(source, name, context, notices, 'ela saiu sem som');
+    const audio = await stickerSound(source, name, context, notices, 'طلع بدون صوت');
     const result: StickerResult = { sticker, animated: info.animated, durationMs: info.durationMs, trimmed: false, hasAudio: !!audio, audio };
     let withSound = false;
     if (audio) {
@@ -455,8 +456,8 @@ async function handleSteal(job: PendingJob): Promise<void> {
     void react(message, withSound ? '🔊' : '✅');
     if (notices.length) await reply(message, notices.join('\n'));
     stats.stickers++;
-    log.ok(`${actor} usou ${name}`, [`"${names.pack}"${names.author ? ` · ${names.author}` : ''}`, withSound ? 'com som' : '',
-      seconds(performance.now() - started), late ? 'respondido com atraso' : ''].filter(Boolean).join(' · '));
+    log.ok(`${actor} usou ${name}`, [`"${names.pack}"${names.author ? ` · ${names.author}` : ''}`, withSound ? 'بصوت' : '',
+      seconds(performance.now() - started), late ? 'اتردّ عليه متأخر' : ''].filter(Boolean).join(' · '));
   };
 
   try {
@@ -482,8 +483,8 @@ async function handleExport(job: PendingJob, command: 'video' | 'foto'): Promise
   const background = parseBackground(text);
   const context: ErrorContext = {
     comando: name,
-    origem: source.audio ? 'figurinha com som' : source.animated ? 'figurinha animada' : 'figurinha',
-    conversa: isGroup(jid) ? 'grupo' : 'privado',
+    origem: source.audio ? 'ملصق بصوت' : source.animated ? 'ملصق متحرك' : 'ملصق',
+    conversa: isGroup(jid) ? 'مجموعة' : 'خاص',
     tentativa: job.attempts > 1 ? job.attempts : undefined,
   };
   void react(message, '⏳');
@@ -497,11 +498,11 @@ async function handleExport(job: PendingJob, command: 'video' | 'foto'): Promise
       void react(message, '✅');
       if (notices.length) await reply(message, notices.join('\n'));
       stats.stickers++;
-      log.ok(`${actor} usou ${name}`, [`foto · ${seconds(performance.now() - started)}`, late ? 'respondido com atraso' : ''].filter(Boolean).join(' · '));
+      log.ok(`${actor} usou ${name}`, [`foto · ${seconds(performance.now() - started)}`, late ? 'اتردّ عليه متأخر' : ''].filter(Boolean).join(' · '));
       return;
     }
     // Figurinha com som: baixa também o áudio. Se falhar, o vídeo sai sem som (e a pessoa fica sabendo).
-    const audio = await stickerSound(source, name, context, notices, 'o vídeo saiu sem som');
+    const audio = await stickerSound(source, name, context, notices, 'الفيديو طلع بدون صوت');
     const video = await stickerToVideo(webp, { audio, background });
     await sendMedia(message, {
       video: video.video, gifPlayback: video.gif, jpegThumbnail: video.thumbnail.toString('base64'),
@@ -511,8 +512,8 @@ async function handleExport(job: PendingJob, command: 'video' | 'foto'): Promise
     if (notices.length) await reply(message, notices.join('\n'));
     stats.stickers++;
     log.ok(`${actor} usou ${name}`, [
-      video.hasAudio ? 'vídeo com som' : video.gif ? 'GIF' : 'vídeo', `${Math.round(video.seconds)} s de duração`,
-      seconds(performance.now() - started), late ? 'respondido com atraso' : '',
+      video.hasAudio ? 'فيديو بصوت' : video.gif ? 'GIF' : 'vídeo', `مدة ${Math.round(video.seconds)} ث`,
+      seconds(performance.now() - started), late ? 'اتردّ عليه متأخر' : '',
     ].filter(Boolean).join(' · '));
   };
 
@@ -567,7 +568,7 @@ async function handle(job: PendingJob): Promise<void> {
   const media = findMedia(message);
   const link = media ? undefined : findMessageLink(message);
   const actor = await who(message);
-  const name = job.auto ? 'auto-figurinha' : commandName(command);
+  const name = job.auto ? 'ملصق تلقائي' : commandName(command);
   const meta = stickerMetaFor(message.key.remoteJid);
 
   // Trecho: "!som 0:42" / "!som 0:42-0:47"; sem isso, o tempo do link do YouTube (?t=42), se houver.
@@ -583,9 +584,9 @@ async function handle(job: PendingJob): Promise<void> {
   const steps: string[] = [];
   const context: ErrorContext = {
     comando: `!${command}`,
-    origem: media ? (media.gif ? 'gif' : media.kind === 'image' ? 'foto' : 'vídeo') : `link ${link!.platform}`,
+    origem: media ? (media.gif ? 'gif' : media.kind === 'image' ? 'صورة' : 'فيديو') : `لينك ${link!.platform}`,
     tamanhoKB: media ? Math.round(media.fileLength / 1024) || undefined : undefined,
-    conversa: isGroup(message.key.remoteJid) ? 'grupo' : 'privado',
+    conversa: isGroup(message.key.remoteJid) ? 'مجموعة' : 'خاص',
     trecho: clip ? `${clip.start}s${clip.seconds ? `+${clip.seconds}s` : ''}` : undefined,
     tentativa: job.attempts > 1 ? job.attempts : undefined,
     atrasoMin: late ? Math.round(delayMs / 60_000) : undefined,
@@ -606,7 +607,7 @@ async function handle(job: PendingJob): Promise<void> {
       input = video.buffer;
       if (video.startApplied) startOffset = clip?.start ?? 0;
     }
-    steps.push(`${media ? 'baixar' : `link ${PLATFORM_NAME[link!.platform]}`} ${Math.round(performance.now() - t0)}ms`);
+    steps.push(`${media ? 'تنزيل' : `لينك ${PLATFORM_NAME[link!.platform]}`} ${Math.round(performance.now() - t0)}ms`);
     const notices: string[] = late ? [LATE_TEXT] : [];
 
     if (media?.kind === 'image') {
@@ -617,7 +618,7 @@ async function handle(job: PendingJob): Promise<void> {
       void react(message, '✅');
       if (notices.length) await reply(message, notices.join('\n'));
       stats.stickers++;
-      log.ok(`${actor} usou ${name}`, [`foto · ${seconds(performance.now() - started)}`, late ? 'respondido com atraso' : ''].filter(Boolean).join(' · '));
+      log.ok(`${actor} usou ${name}`, [`foto · ${seconds(performance.now() - started)}`, late ? 'اتردّ عليه متأخر' : ''].filter(Boolean).join(' · '));
       return;
     }
 
@@ -654,15 +655,15 @@ async function handle(job: PendingJob): Promise<void> {
     if (!withSound) await sendPlainSticker(message, result);
     const choppy = choppyNotice(result, startOffset);
     if (choppy) notices.push(choppy);
-    steps.push(`enviar ${Math.round(performance.now() - t1)}ms`);
+    steps.push(`إرسال ${Math.round(performance.now() - t1)}ms`);
     void react(message, withSound ? '🔊' : '✅');
     if (notices.length) await reply(message, notices.join('\n'));
     stats.stickers++;
     log.ok(`${actor} usou ${name}`, [
-      withSound ? 'com som' : `sem som${soundIssue ? ` (${soundIssue})` : ''}`,
+      withSound ? 'بصوت' : `بدون صوت${soundIssue ? ` (${soundIssue})` : ''}`,
       seconds(performance.now() - started),
-      link ? `link ${PLATFORM_NAME[link.platform]}` : '',
-      late ? 'respondido com atraso' : '',
+      link ? `لينك ${PLATFORM_NAME[link.platform]}` : '',
+      late ? 'اتردّ عليه متأخر' : '',
     ].filter(Boolean).join(' · '));
     if (DEBUG && steps.length) log.detail(steps.join(' › '));
   };
@@ -691,7 +692,7 @@ function enqueue(job: PendingJob, actor?: string): AddResult {
   if (result.status === 'refused') {
     if (!job.auto) void refusalNotice(message, result.reason);
     if (actor && result.reason !== 'repetido') log.warn(`${actor} usou ${commandName(job.command)}`, {
-      pessoa: 'já tinha pedidos na fila', conversa: 'muitos pedidos desta conversa na fila', cheia: 'fila cheia',
+      pessoa: 'عنده طلبات في الطابور', conversa: 'طلبات كتير من المحادثة دي في الطابور', cheia: 'الطابور مليان',
     }[result.reason]);
     return result;
   }
@@ -719,15 +720,15 @@ function resumePending(): void {
     if (job.attempts >= 2) {
       // Começou duas vezes e o bot caiu nas duas: desiste, para não ficar num ciclo de quedas.
       pending.remove(job.id);
-      const { footer } = reportError(new Error('O pedido começou duas vezes e o bot caiu nas duas.'), commandName(job.command),
-        { context: { comando: commandName(job.command) }, code: 'TRAVOU' });
+      const { footer } = reportError(new Error('الطلب بدأ مرتين والبوت وقع في المرتين.'), commandName(job.command),
+        { context: { comando: commandName(job.command) }, code: 'اتعلّق' });
       void reply(job.message, `لم أستطع تنفيذ هذا الطلب: أوقف البوت، لذلك تخلّيت عنه. جرّب ملفًا آخر. ${footer}`);
       continue;
     }
     if (enqueue(job).status === 'refused') pending.remove(job.id);
     else resumed++;
   }
-  if (resumed) log.info(`retomando ${resumed} pedido(s) que ficaram pela metade`);
+  if (resumed) log.info(`بكمل ${resumed} طلب كانوا ناقصين`);
 }
 
 // ---------------------------------------------------------------- atualização automática
@@ -739,20 +740,20 @@ type UpdateOutcome = Exclude<UpdateCheck, { status: 'available' }>
 async function runUpdate(): Promise<UpdateOutcome> {
   let check: UpdateCheck;
   try { check = await checkForUpdate(); }
-  catch (error) { return { status: 'skipped', reason: `não consegui conferir agora (${error instanceof Error ? error.message : String(error)})` }; }
+  catch (error) { return { status: 'skipped', reason: `مقدرتش أتأكد دلوقتي (${error instanceof Error ? error.message : String(error)})` }; }
   if (check.status !== 'available') return check;
   const { plan } = check;
   updating = true;
-  log.update(`versão nova ${plan.current} → ${plan.latest}`, 'إنهاء الطلبات الجارية...');
+  log.update(`نسخة جديدة ${plan.current} → ${plan.latest}`, 'إنهاء الطلبات الجارية...');
   await Promise.race([queue.idle(), wait(4 * 60_000)]);
   try {
     const { dependencies } = await plan.apply();
-    log.update(`atualizado para ${plan.latest}`, plan.changes ? `${plan.changes} mudança(s)` : undefined);
+    log.update(`اتحدّث لـ ${plan.latest}`, plan.changes ? `${plan.changes} mudança(s)` : undefined);
     return { status: 'updated', from: plan.current, to: plan.latest, dependencies };
   } catch (error) {
     updating = false;
-    logError('a atualização falhou', error, technicalText(error));
-    return { status: 'skipped', reason: 'a atualização falhou no meio (o motivo está no terminal do bot)' };
+    logError('التحديث فشل', error, technicalText(error));
+    return { status: 'skipped', reason: 'التحديث فشل في النص (السبب في نافذة البوت)' };
   }
 }
 
@@ -767,7 +768,7 @@ async function restartAfterUpdate(dependencies: boolean): Promise<void> {
   await wait(1500); // deixa as últimas respostas saírem
   socket?.end(undefined);
   soundMemory.flush();
-  log.update('reabrindo na versão nova...');
+  log.update('بعيد الفتح على النسخة الجديدة...');
   if (process.env.BOT_LAUNCHER === '1') process.exit(dependencies ? EXIT_RESTART_INSTALL : EXIT_RESTART);
   // Aberto por um "npm start" de antes do inicializador: abre o inicializador aqui mesmo, no mesmo terminal.
   const child = spawn(process.execPath, [join(ROOT, 'scripts', 'iniciar-bot.mjs'), ...(dependencies ? ['--instalar'] : [])],
@@ -795,12 +796,12 @@ async function updateAtStartup(): Promise<void> {
   const outcome = await Promise.race([update, wait(30_000).then(() => undefined)]);
   if (!outcome) {
     // Segue conectando; se a resposta chegar depois e houver versão nova, instala e reabre do mesmo jeito.
-    log.warn('o GitHub não respondeu a tempo', 'sigo na versão atual e confiro de novo depois');
+    log.warn('GitHub مردّش في الوقت', 'هفضل على النسخة الحالية وأحاول تاني بعدين');
     void update.then(late => late.status === 'updated' ? restartAfterUpdate(late.dependencies) : undefined);
     return;
   }
   if (outcome.status === 'updated') { await restartAfterUpdate(outcome.dependencies); return new Promise(() => {}); }
-  if (outcome.status === 'skipped') log.warn('atualização automática pulada', outcome.reason);
+  if (outcome.status === 'skipped') log.warn('اتخطّى التحديث التلقائي', outcome.reason);
 }
 
 /**
@@ -815,13 +816,13 @@ function scheduleUpdates(): void {
       const check = await checkForUpdate().catch(() => undefined);
       if (check?.status === 'available' && check.plan.latest !== announcedVersion) {
         announcedVersion = check.plan.latest;
-        log.update(`saiu a versão ${check.plan.latest}`, `para instalar: ${TERMINAL ? 'digite atualizar' : 'mande !atualizar ao bot'}`);
+        log.update(`نزلت نسخة ${check.plan.latest}`, `للتثبيت: ${TERMINAL ? 'اكتب تحديث' : 'ابعت !تحديث للبوت'}`);
       }
       return;
     }
     const outcome = await runUpdate();
     if (outcome.status === 'updated') await restartAfterUpdate(outcome.dependencies);
-    else if (outcome.status === 'skipped') log.warn('atualização automática pulada', outcome.reason);
+    else if (outcome.status === 'skipped') log.warn('اتخطّى التحديث التلقائي', outcome.reason);
   };
   updateTimer = setTimeout(() => {
     void tick();
@@ -837,7 +838,7 @@ async function updateAction(action: UpdateAction, say: (text: string) => Promise
   if (action !== 'agora') {
     autoUpdate = action === 'ligar';
     const saved = await saveEnvSetting('AUTO_UPDATE', String(autoUpdate)).then(() => true,
-      error => { log.warn('não consegui gravar no .env', technicalText(error)); return false; });
+      error => { log.warn('مقدرتش أكتب في .env', technicalText(error)); return false; });
     await say((autoUpdate
       ? 'التحديث التلقائي *مفعّل*. أتحقق من إصدار جديد كل 6 ساعات.'
       : 'التحديث التلقائي *متوقف*. للتحديث مرة واحدة استخدم *!تحديث*. ولتشغيله مجددًا: *!تحديث تشغيل*.') +
@@ -861,7 +862,7 @@ async function updateAction(action: UpdateAction, say: (text: string) => Promise
 
 async function handleUpdateCommand(text: string, message: WAMessage, actor: string): Promise<void> {
   if (!(await isAdmin(message))) {
-    log.warn(`${actor} tentou !atualizar`, 'só quem cuida do bot pode');
+    log.warn(`${actor} حاول !تحديث`, 'اللي بيدير البوت بس');
     await reply(message, 'مَن يدير البوت وحده يستطيع استخدام *!تحديث*.');
     return;
   }
@@ -871,17 +872,29 @@ async function handleUpdateCommand(text: string, message: WAMessage, actor: stri
   await updateAction(action, text => reply(message, text), emoji => react(message, emoji));
 }
 
+const TERMINAL_ALIASES: Record<string, string> = {
+  'الحالة': 'status', 'حالة': 'status',
+  'مساعدة': 'ajuda', 'مساعده': 'ajuda', 'أوامر': 'ajuda', 'اوامر': 'ajuda',
+  'مسح': 'limpar', 'نظف': 'limpar',
+  'خروج': 'sair', 'اقفل': 'sair',
+  'أخطاء': 'erros', 'اخطاء': 'erros',
+  'تحديث': 'atualizar',
+  'مدخل': 'entrada',
+  'مجموعات': 'grupos',
+  'خاص': 'privado',
+};
+
 const WINDOW_HELP = [
-  '*status*             حالة البوت: الاتصال، الطابور، الإصدار، العدّ',
-  '*atualizar*          يبحث عن إصدار جديد ويثبّته الآن',
-  '*atualizar off / on* يوقف أو يشغّل التحديث التلقائي',
-  '*erros*              آخر الأخطاء   ·   *erros <ref>* تفاصيل خطأ واحد',
-  '*grupos*             كل مجموعات البوت · *grupos novos ativos / silenciados*',
-  '                     *grupos dono calado / responde* (أنت في المكتومة)',
-  '*privado on / off*   يشغّل أو يوقف المحادثات الخاصة',
-  '*entrada*            كلمة السر وعنوان المدخل المحلي (إضافة المتصفح)',
-  '*limpar*             ينظف الشاشة',
-  '*sair*               يوقف البوت (مثل Ctrl + C)',
+  '*الحالة*              حالة البوت: الاتصال، الطابور، الإصدار، العدّ',
+  '*تحديث*               يبحث عن إصدار جديد ويثبّته الآن',
+  '*تحديث إيقاف / تشغيل* يوقف أو يشغّل التحديث التلقائي',
+  '*أخطاء*               آخر الأخطاء   ·   *أخطاء <مرجع>* تفاصيل خطأ واحد',
+  '*مجموعات*             كل مجموعات البوت · *مجموعات جديد شغالة / مكتومة*',
+  '                      *مجموعات المالك ساكت / يرد* (أنت في المكتومة)',
+  '*خاص تشغيل / إيقاف*   يشغّل أو يوقف المحادثات الخاصة',
+  '*مدخل*                كلمة السر وعنوان المدخل المحلي (إضافة المتصفح)',
+  '*مسح*                 ينظف الشاشة',
+  '*خروج*                يوقف البوت (مثل Ctrl + C)',
 ].join('\n');
 
 const row = (name: string, value: string) => `*${name}*${' '.repeat(Math.max(1, 13 - name.length))}${value}`;
@@ -910,7 +923,7 @@ function startWatchdog(): void {
     silentReconnects++;
     // A conexão nova ganha a janela inteira antes da próxima tentativa (senão o vigia reabriria a cada minuto).
     lastEventAt = Date.now();
-    const motivo = socketOpen === false ? 'o socket fechou sem avisar' : `sem eventos há ${idle} min`;
+    const motivo = socketOpen === false ? 'الاتصال قفل من غير ما يبلّغ' : `مفيش أحداث من ${idle} min`;
     if (silentReconnects === 1) log.info('أعيد فتح الاتصال', motivo);
     else log.warn('أعيد فتح الاتصال', `${motivo} · المحاولة ${silentReconnects}`);
     const dead = socket;
@@ -932,10 +945,10 @@ function statusText(): string {
     row('المنجَز', `${stats.stickers} ملصق · ${stats.failures} خطأ منذ التشغيل`),
     row('الطابور', `${queue.runningCount} قيد التنفيذ · ${queue.waitingCount} في الانتظار · حتى ${MAX_PARALLEL} معًا، ${MAX_PENDING} إجمالًا`),
     row('من يستخدمه', `${ALLOWED.size ? `${ALLOWED_LIST.length} رقمًا من ALLOWED_NUMBERS` : 'أي شخص'}` +
-      `${ADMIN.size ? ` · ${ADMIN_LIST.length} dono(s) no ADMIN_NUMBERS` : ''}`),
+      `${ADMIN.size ? ` · ${ADMIN_LIST.length} مالك في ADMIN_NUMBERS` : ''}`),
     row('أين', groups.summary()),
-    row('المدخل المحلي', LOCAL_INBOX ? `مفعّل على http://127.0.0.1:${LOCAL_INBOX_PORT} (اكتب entrada)` : 'متوقف (LOCAL_INBOX=true يفعّله)'),
-    row('التحديث', autoUpdate ? 'تلقائي (عند الفتح وكل 6 ساعات)' : 'متوقف (اكتب atualizar للتثبيت)'),
+    row('المدخل المحلي', LOCAL_INBOX ? `مفعّل على http://127.0.0.1:${LOCAL_INBOX_PORT} (اكتب مدخل)` : 'متوقف (LOCAL_INBOX=true يفعّله)'),
+    row('التحديث', autoUpdate ? 'تلقائي (عند الفتح وكل 6 ساعات)' : 'متوقف (اكتب تحديث للتثبيت)'),
     row('الإصدار', `${VERSION} · Node ${process.versions.node} · FFmpeg ${FFMPEG_VERSION ?? 'غير موجود'}`),
     row('المعلّق', `${pending.size} طلبًا محفوظًا في ${DATA_DIR}${DEBUG ? ' · سجل مفصّل مفعّل' : ''}`),
   ].join('\n');
@@ -943,7 +956,7 @@ function statusText(): string {
 
 function showOnline(text = 'البوت يعمل · يسمع الأوامر'): void {
   log.online(paint.bold(text));
-  log.detail(`WhatsApp: !ملصق /m · !عادي /s · !مساعدة /h      في هذه النافذة: ${TERMINAL ? 'اكتب ajuda' : 'Ctrl + C للخروج'}`);
+  log.detail(`WhatsApp: !ملصق /m · !عادي /s · !مساعدة /h      في هذه النافذة: ${TERMINAL ? 'اكتب مساعدة' : 'Ctrl + C للخروج'}`);
 }
 
 /** Comandos digitados na janela do bot, no prompt "›" (com ou sem "!"). */
@@ -954,22 +967,23 @@ function listenTerminal(): void {
   // Com o prompt ativo, o Ctrl + C chega por aqui.
   rl.on('SIGINT', () => { void shutdown('SIGINT'); });
   rl.on('line', line => {
-    const [name = '', arg] = line.trim().replace(/^!/, '').toLowerCase().split(/\s+/);
+    const [raw = '', arg] = line.trim().replace(/^!/, '').toLowerCase().split(/\s+/);
+    const name = TERMINAL_ALIASES[raw] ?? raw;
     if (!name) rl.prompt();
     else if (name === 'status') log.block(statusText());
     else if (['ajuda', 'help', 'comandos', '?'].includes(name)) log.block(WINDOW_HELP);
-    else if (['limpar', 'cls', 'clear'].includes(name)) { header(VERSION); showOnline('online · ouvindo comandos'); }
-    else if (['sair', 'exit', 'quit'].includes(name)) void shutdown('sair');
-    else if (['erros', 'erro', 'logs'].includes(name)) log.block(errorsText(arg).replace(/!erros/g, 'erros'));
+    else if (['limpar', 'cls', 'clear'].includes(name)) { header(VERSION); showOnline('متصل · بيسمع الأوامر'); }
+    else if (['sair', 'exit', 'quit'].includes(name)) void shutdown('خروج');
+    else if (['erros', 'erro', 'logs'].includes(name)) log.block(errorsText(arg).replace(/!أخطاء/g, 'أخطاء'));
     else if (['atualizar', 'update'].includes(name)) {
-      const action = parseUpdateAction(`!atualizar ${arg ?? ''}`);
-      if (!action) log.info('use: atualizar · atualizar off · atualizar on');
-      else updateAction(action, async message => log.update(message.replace(/\*/g, ''))).catch(error => logError('falha ao atualizar', error, technicalText(error)));
+      const action = parseUpdateAction(normalizeKeywords(`!تحديث ${arg ?? ''}`));
+      if (!action) log.info('استخدم: تحديث · تحديث إيقاف · تحديث تشغيل');
+      else updateAction(action, async message => log.update(message.replace(/\*/g, ''))).catch(error => logError('فشل التحديث', error, technicalText(error)));
     } else if (name === 'entrada') {
       log.block(localInboxText());
     } else if (name === 'grupos' || name === 'privado') {
-      terminalGroupCommand(name, arg, line).catch(error => logError('falha nos grupos', error, technicalText(error)));
-    } else log.info(`لا أعرف "${name}"`, 'اكتب ajuda لعرض الأوامر');
+      terminalGroupCommand(name, arg, line).catch(error => logError('مشكلة في المجموعات', error, technicalText(error)));
+    } else log.info(`لا أعرف "${name}"`, 'اكتب مساعدة لعرض الأوامر');
   });
   attachPrompt(rl);
 }
@@ -983,8 +997,8 @@ function logArrival(type: string, message: WAMessage): void {
   if (!content || (message.key.fromMe && !command)) return;
   const kinds = Object.keys(content).filter(k => k !== 'messageContextInfo').map(k => k.replace(/Message$/, '')).join(', ');
   const age = message.messageTimestamp ? Math.round(Date.now() / 1000 - Number(message.messageTimestamp)) : undefined;
-  log.debug(`chegou ${command ? `!${command}` : 'mensagem'} · ${kinds} · ${isGroup(message.key.remoteJid) ? 'grupo' : 'privado'}` +
-    `${message.key.fromMe ? ' · do número do bot' : ''}${age !== undefined ? ` · há ${formatAge(Math.max(0, age))}` : ''}${type === 'append' ? ' · append' : ''}`);
+  log.debug(`وصل ${command ? `!${command}` : 'رسالة'} · ${kinds} · ${isGroup(message.key.remoteJid) ? 'مجموعة' : 'خاص'}` +
+    `${message.key.fromMe ? ' · من رقم البوت' : ''}${age !== undefined ? ` · من ${formatAge(Math.max(0, age))}` : ''}${type === 'append' ? ' · append' : ''}`);
 }
 
 async function onMessage(message: WAMessage): Promise<void> {
@@ -1017,12 +1031,12 @@ async function onMessage(message: WAMessage): Promise<void> {
     log.warn('رقم غير مسموح', `${await who(message).catch(() => 'contato')} · أضفه إلى ALLOWED_NUMBERS في .env ليستخدم البوت`);
     return;
   }
-  if (isGroupJid(jid) && groups.ensure(jid)) log.info(`grupo novo: ${await groupName(jid)}`, groups.get(jid).state);
+  if (isGroupJid(jid) && groups.ensure(jid)) log.info(`مجموعة جديدة: ${await groupName(jid)}`, groups.get(jid).state);
   const owner = await isAdmin(message);
   const person = personOf(message);
   // Onde o bot fica calado: grupo silenciado, privado desligado, pausa de flood, só adms. Quem cuida do bot passa por
   // cima de tudo, menos de um grupo silenciado (lá só religa: !ativar, !painel), a não ser com "!grupos dono responde".
-  const silence = owner ? (groups.silencesOwner(jid, command) ? 'grupo silenciado (também para o dono)' : undefined)
+  const silence = owner ? (groups.silencesOwner(jid, command) ? 'مجموعة مكتومة (وكمان للمالك)' : undefined)
     : await silenceReason(message, command, person);
   if (silence) {
     log.info('تجاهلت الأمر', `${await who(message).catch(() => 'contato')} · ${silence}`);
@@ -1038,7 +1052,7 @@ async function onMessage(message: WAMessage): Promise<void> {
   }
   if (updating) {
     if (await notice(message, `atualizando|${person}`, 'أثبّت إصدارًا جديدًا من البوت. أرسل مرة أخرى بعد دقيقة.'))
-      log.info(`${actor} usou ${name}`, 'pedi para mandar de novo depois da atualização');
+      log.info(`${actor} usou ${name}`, 'قلتله يبعت تاني بعد التحديث');
     return;
   }
 
@@ -1049,18 +1063,18 @@ async function onMessage(message: WAMessage): Promise<void> {
       const until = floodGuard.strike(`p:${person}`);
       if (until) {
         await notice(message, `pausa-pessoa|${person}`, `⏸️ أرسلت طلبات كثيرة. سأتجاهل طلباتك حتى ${hhmm(until)}.`);
-        log.warn(`${actor} mandou pedidos demais de novo`, `pausado até ${hhmm(until)}`);
+        log.warn(`${actor} بعت طلبات كتير تاني`, `متوقف لحد ${hhmm(until)}`);
       } else if (await notice(message, `flood-pessoa|${person}`, 'على راحتك 🙂 أرسلت طلبات متتالية كثيرة. انتظر دقيقة وحاول مرة أخرى.'))
-        log.warn(`${actor} mandou pedidos demais`, 'pedi para esperar um minuto (o resto do minuto é ignorado)');
+        log.warn(`${actor} بعت طلبات كتير`, 'قلتله يستنى دقيقة (باقي الدقيقة هيتجاهل)');
       return;
     }
     if (isGroupJid(jid) && !groupLimiter.hit(jid)) {
       const until = floodGuard.strike(`g:${jid}`);
       if (until) {
         await notice(message, `pausa-grupo|${jid}`, `⏸️ طلبات كثيرة في هذه المجموعة. سأتوقف هنا حتى ${hhmm(until)}.`);
-        log.warn(`${await groupName(jid)} mandou pedidos demais de novo`, `grupo pausado até ${hhmm(until)}`);
+        log.warn(`${await groupName(jid)} بعت طلبات كتير تاني`, `المجموعة متوقفة لحد ${hhmm(until)}`);
       } else if (await notice(message, `flood-grupo|${jid}`, 'طلبات كثيرة في هذه المجموعة الآن. انتظروا دقيقة ثم أرسلوا مرة أخرى.'))
-        log.warn(`${await groupName(jid)} mandou pedidos demais`, 'pedi para esperarem um minuto');
+        log.warn(`${await groupName(jid)} بعت طلبات كتير`, 'قلتلهم يستنوا دقيقة');
       return;
     }
   }
@@ -1069,7 +1083,7 @@ async function onMessage(message: WAMessage): Promise<void> {
     return;
   }
   if (command === 'ajuda') {
-    log.info(`${actor} usou !ajuda`);
+    log.info(`${actor} استخدم !مساعدة`);
     const groupAdmin = owner || await isGroupAdmin(message);
     await reply(message, helpText(text, { owner, groupAdmin }));
     return;
@@ -1078,8 +1092,8 @@ async function onMessage(message: WAMessage): Promise<void> {
   // Orientação (sem mídia, tempo errado...) sai na hora, sem passar pela fila.
   const problem = requestProblem(command, text, message);
   if (problem) {
-    log.info(`${actor} usou ${name}`, command === 'roubar' ? 'usou errado · mandei como renomear'
-      : /16 MB/.test(problem) ? 'arquivo grande demais' : /tempo|trecho/i.test(problem) ? 'tempo inválido' : 'sem mídia · mandei como usar');
+    log.info(`${actor} usou ${name}`, command === 'roubar' ? 'استخدمه غلط · بعتله طريقة التسمية'
+      : /16 MB/.test(problem) ? 'الملف كبير أوي' : /tempo|trecho/i.test(problem) ? 'وقت غلط' : 'مفيش ميديا · بعتله طريقة الاستخدام');
     await reply(message, problem);
     return;
   }
@@ -1101,12 +1115,12 @@ async function silenceReason(message: WAMessage, command: Command, person: strin
     return floodGuard.pausedUntil(`p:${person}`) ? 'pessoa pausada (flood)' : undefined;
   }
   const config = groups.get(jid);
-  if (config.state === 'silenciado') return adminRescue && await isGroupAdmin(message) ? undefined : 'grupo silenciado';
-  if (floodGuard.pausedUntil(`g:${jid}`)) return adminRescue && await isGroupAdmin(message) ? undefined : 'grupo pausado (flood)';
+  if (config.state === 'silenciado') return adminRescue && await isGroupAdmin(message) ? undefined : 'مجموعة مكتومة';
+  if (floodGuard.pausedUntil(`g:${jid}`)) return adminRescue && await isGroupAdmin(message) ? undefined : 'مجموعة متوقفة (طلبات كتير)';
   if (floodGuard.pausedUntil(`p:${person}`)) return 'pessoa pausada (flood)';
   if (config.adminsOnly && !(await isGroupAdmin(message))) {
     await notice(message, `soadm|${jid}|${person}`, 'في هذه المجموعة يستخدم البوت المشرفون فقط.');
-    return 'só adms neste grupo';
+    return 'المشرفين بس في المجموعة دي';
   }
   return undefined;
 }
@@ -1159,11 +1173,11 @@ function errorsText(ref: string | undefined): string {
 
 async function handleErrorsCommand(text: string, message: WAMessage, actor: string): Promise<void> {
   if (!(await isAdmin(message))) {
-    log.warn(`${actor} tentou !erros`, 'só quem cuida do bot pode');
+    log.warn(`${actor} حاول !أخطاء`, 'اللي بيدير البوت بس');
     await reply(message, 'مَن يدير البوت وحده يستطيع استخدام *!أخطاء*.');
     return;
   }
-  log.info(`${actor} usou !erros`);
+  log.info(`${actor} استخدم !أخطاء`);
   await reply(message, errorsText(commandArgument(text)));
 }
 
@@ -1190,17 +1204,17 @@ async function adoptGroups(): Promise<void> {
   try {
     const all = await allGroups();
     groups.adopt(all.map(meta => meta.id));
-    if (all.length) log.info(`${all.length} grupo(s) registrados`, 'كلها نشطة كما قبل · أرسل !مجموعات في خاص البوت للعرض');
+    if (all.length) log.info(`${all.length} مجموعة متسجلة`, 'كلها نشطة كما قبل · أرسل !مجموعات في خاص البوت للعرض');
   } catch (error) {
-    log.warn('não consegui listar os grupos agora', technicalText(error));
+    log.warn('مقدرتش أعرض المجموعات دلوقتي', technicalText(error));
   }
 }
 
 /** Situação de um grupo numa palavra: ativo, silenciado ou pausado (flood). */
 function groupStatus(jid: string, config = groups.get(jid)): string {
-  if (config.state === 'silenciado') return '🔇 silenciado';
+  if (config.state === 'silenciado') return '🔇 مكتوم';
   const paused = floodGuard.pausedUntil(`g:${jid}`);
-  return paused ? `⏸️ pausado até ${hhmm(paused)} (flood)` : '🔊 ativo';
+  return paused ? `⏸️ متوقف لحد ${hhmm(paused)} (flood)` : '🔊 ativo';
 }
 
 function groupFlags(config: GroupConfig): string[] {
@@ -1215,16 +1229,16 @@ async function groupListText(): Promise<string> {
     groups.ensure(meta.id);
     const config = groups.get(meta.id);
     const status = groupStatus(meta.id, config);
-    return `${i + 1}. ${status.split(' ')[0]} ${meta.subject || 'grupo sem nome'} · ${people(meta.participants.length)}` +
+    return `${i + 1}. ${status.split(' ')[0]} ${meta.subject || 'مجموعة بدون اسم'} · ${people(meta.participants.length)}` +
       `${status.startsWith('⏸️') ? ` · ${status.slice(3)}` : ''}${groupFlags(config).map(flag => ` · ${flag}`).join('')}`;
   });
   return [
-    `📍 *GRUPOS (${all.length})*`,
+    `📍 *المجموعات (${all.length})*`,
     ...(lines.length ? lines : ['_لست في أي مجموعة بعد. أرسل *!دخول* مع رابط مجموعة._']),
     '',
     `المجموعات الجديدة: *${groups.newGroups === 'ativo' ? 'نشطة' : 'مكتومة'}* · الخاص: *${groups.privateChats ? 'مفعّل' : 'متوقف'}*` +
       ` · أنت في المكتومة: *${groups.ownerInSilenced ? 'مُستجاب' : 'صامت'}*`,
-    ...(lines.length ? ['*!painel 1* · *!silenciar 1* · *!ativar 1* · *!sair 1*'] : []),
+    ...(lines.length ? ['*!لوحة 1* · *!كتم 1* · *!تشغيل 1* · *!خروج 1*'] : []),
     '*!دخول <رابط>* · *!مجموعات جديد مكتوم* · *!خاص إيقاف*',
   ].join('\n');
 }
@@ -1244,7 +1258,7 @@ async function sendPollMenu(chat: string, name: string, menu: Omit<PollMenu, 'ch
   if (menu.options.length < 2) menu = { ...menu, options: [...menu.options, { label: '✖️ إغلاق', action: 'fechar' }] };
   const secret = newPollSecret();
   const sent = await send(chat, { poll: { name: short(name, 255), values: pollValues(menu.options), selectableCount: 1, messageSecret: secret } },
-    quoted ? { quoted } : undefined).catch(error => { log.warn('não consegui mandar o painel', technicalText(error)); return undefined; });
+    quoted ? { quoted } : undefined).catch(error => { log.warn('مقدرتش أبعت اللوحة', technicalText(error)); return undefined; });
   if (!sent?.key.id) return false;
   pollMenus.register(sent.key.id, { ...menu, chat, secret, createdAt: Date.now() });
   const slot = `${chat}|${menu.kind}|${menu.target ?? ''}`;
@@ -1261,7 +1275,7 @@ async function sendPollMenu(chat: string, name: string, menu: Omit<PollMenu, 'ch
  */
 async function sendGroupPanel(chat: string, jid: string, options: { who: 'dono' | 'adm'; result?: string; quoted?: WAMessage }): Promise<boolean> {
   const config = groups.get(jid);
-  const subject = (await groupMetadata(jid))?.subject || 'grupo';
+  const subject = (await groupMetadata(jid))?.subject || 'مجموعة';
   const paused = config.state === 'ativo' && !!floodGuard.pausedUntil(`g:${jid}`);
   const choices: PollOption[] = [
     config.state === 'silenciado' ? { label: '🔊 تشغيل البوت هنا', action: 'ativar' }
@@ -1273,9 +1287,9 @@ async function sendGroupPanel(chat: string, jid: string, options: { who: 'dono' 
   ];
   const name = [
     ...(options.result ? [options.result, ''] : []),
-    `⚙️ PAINEL · ${short(subject, 40)}`,
+    `⚙️ اللوحة · ${short(subject, 40)}`,
     `${groupStatus(jid, config)} · ${config.adminsOnly ? '👑 المشرفون فقط' : '👥 الجميع'}`,
-    `🤖 auto-figurinha: ${config.auto ? 'ligada' : 'desligada'}`,
+    `🤖 ملصق تلقائي: ${config.auto ? 'شغال' : 'مقفول'}`,
     `🏷️ الحزمة: ${short(config.pack ?? STICKER_META.packName, 40)}${config.pack ? '' : ' (افتراضي)'}`,
     'اضغط على خيار:',
   ].join('\n');
@@ -1291,18 +1305,18 @@ async function sendGroupListPoll(chat: string, quoted?: WAMessage): Promise<void
   const choices = groupListing.slice(0, 12).flatMap((jid, i) => jid ? [{
     label: `${i + 1}. ${short(groupCache.get(jid)?.meta.subject || 'grupo', 60)}`, action: `abrir:${jid}`,
   }] : []);
-  const more = groupListing.length > 12 ? `\n(Os outros: !painel 13, !painel 14...)` : '';
-  await sendPollMenu(chat, `📍 Qual grupo abrir?${more}`, { kind: 'lista', who: 'dono', options: choices }, quoted);
+  const more = groupListing.length > 12 ? `\n(الباقي: !لوحة 13، !لوحة 14...)` : '';
+  await sendPollMenu(chat, `📍 أفتح مجموعة رقم كام؟${more}`, { kind: 'lista', who: 'dono', options: choices }, quoted);
 }
 
 /** "!dono": o painel de quem cuida do bot, numa enquete. */
 async function sendOwnerHub(chat: string, result?: string, quoted?: WAMessage): Promise<void> {
   // O resultado vai numa mensagem à parte: junto com o estado, passaria do limite do título da enquete (255) e cortaria o fim.
-  if (result) await send(chat, { text: result }).catch(error => log.warn('não consegui responder', technicalText(error)));
+  if (result) await send(chat, { text: result }).catch(error => log.warn('مقدرتش أرد', technicalText(error)));
   const name = [
-    `🛠️ PAINEL DO DONO · ${VERSION}`,
+    `🛠️ لوحة المالك · ${VERSION}`,
     `${online ? '🟢 متصل' : '🟡 يعيد الاتصال'} منذ ${formatAge(Math.round((Date.now() - stats.since) / 1000))} · ${stats.stickers} ملصق، ${stats.failures} خطأ`,
-    `📦 fila: ${queue.runningCount} fazendo, ${queue.waitingCount} esperando`,
+    `📦 الطابور: ${queue.runningCount} بيتعمل، ${queue.waitingCount} في الانتظار`,
     `👥 ${groups.silencedCount ? `${groups.silencedCount} مجموعة مكتومة` : 'مجموعات نشطة'} · الجديدة: ${groups.newGroups === 'ativo' ? 'نشطة' : 'مكتومة'}`,
     `💬 الخاص: ${groups.privateChats ? 'مفعّل' : 'متوقف'} · 🔄 التحديث: ${autoUpdate ? 'تلقائي' : 'يدوي'}`,
     `🤫 أنت في المكتومة: ${groups.ownerInSilenced ? 'مُستجاب' : 'صامت'}`,
@@ -1333,8 +1347,8 @@ function applyGroupAction(jid: string, action: string): string {
     case 'soadm-on': groups.update(jid, { adminsOnly: true }); return '👑 تم: المشرفون فقط يستخدمون البوت هنا.';
     case 'soadm-off': groups.update(jid, { adminsOnly: false }); return '👥 تم: الجميع يستطيع استخدام البوت هنا.';
     case 'auto-on': groups.update(jid, { auto: true }); return '🤖 تم: كل صورة أو GIF أو فيديو حتى 15 ثانية يصبح ملصقًا.';
-    case 'auto-off': groups.update(jid, { auto: false }); return '🤖 Pronto: auto-figurinha desligada.';
-    case 'pacote-padrao': groups.update(jid, { pack: undefined, publisher: undefined }); return `🏷️ Pronto: pacote voltou a ser ${STICKER_META.packName}.`;
+    case 'auto-off': groups.update(jid, { auto: false }); return '🤖 تم: الملصق التلقائي مقفول.';
+    case 'pacote-padrao': groups.update(jid, { pack: undefined, publisher: undefined }); return `🏷️ تم: الاسم رجع ${STICKER_META.packName}.`;
     default: return '';
   }
 }
@@ -1364,7 +1378,7 @@ async function sendPanelPrivately(message: WAMessage, group: string, owner: bool
 async function handlePollVote(message: WAMessage): Promise<void> {
   if (!firstTime(message)) return;
   const result = pollMenus.readVote(message, botIds());
-  if (DEBUG) log.debug(`voto em enquete: ${result.status}`);
+  if (DEBUG) log.debug(`تصويت في استطلاع: ${result.status}`);
   if (result.status !== 'ok' && result.status !== 'expirada') return;
   const { menu } = result;
   const owner = await isAdmin(message);
@@ -1373,20 +1387,20 @@ async function handlePollVote(message: WAMessage): Promise<void> {
   // Voto de quem não pode (ou de quem deixou de ser adm daquele grupo): ignora, calado.
   if (!owner && !(menu.who === 'adm' && menu.target && await isGroupAdminIn(menu.target, voter))) return;
   if (result.status === 'expirada') {
-    const again = menu.kind === 'dono' || menu.kind === 'lista' ? (menu.kind === 'dono' ? '!dono' : '!grupos') : '!painel';
+    const again = menu.kind === 'dono' || menu.kind === 'lista' ? (menu.kind === 'dono' ? '!مالك' : '!مجموعات') : '!لوحة';
     await notice(message, `painel-velho|${menu.chat}`, `هذه اللوحة قديمة. أرسل *${again}* من جديد للحصول على لوحة جديدة.`);
     return;
   }
   if (!owner && !personLimiter.hit(personOf(message))) return;
   const { option } = result;
   const actor = await who(message);
-  const say = (text: string) => send(menu.chat, { text }).then(() => {}, error => log.warn('não consegui responder', technicalText(error)));
-  log.info(`${actor} tocou em "${plainName(option.label)}"`, menu.kind === 'grupo' && menu.target ? await groupName(menu.target) : undefined);
+  const say = (text: string) => send(menu.chat, { text }).then(() => {}, error => log.warn('مقدرتش أرد', technicalText(error)));
+  log.info(`${actor} داس على "${plainName(option.label)}"`, menu.kind === 'grupo' && menu.target ? await groupName(menu.target) : undefined);
 
   if (menu.kind === 'grupo' && menu.target) {
     if (option.action === 'sair') {
-      const subject = (await groupMetadata(menu.target))?.subject || 'grupo';
-      await sendPollMenu(menu.chat, `🚪 Sair do grupo ${short(subject, 60)}?`, {
+      const subject = (await groupMetadata(menu.target))?.subject || 'مجموعة';
+      await sendPollMenu(menu.chat, `🚪 خروج من المجموعة ${short(subject, 60)}?`, {
         kind: 'sair', target: menu.target, who: 'dono',
         options: [{ label: '🚪 نعم، اخرج من المجموعة', action: 'sair-sim' }, { label: '✖️ لا، إلغاء', action: 'cancelar' }],
       });
@@ -1396,8 +1410,8 @@ async function handlePollVote(message: WAMessage): Promise<void> {
     return;
   }
   if (menu.kind === 'sair' && menu.target) {
-    if (option.action !== 'sair-sim') { await say('Certo, continuo no grupo.'); return; }
-    const subject = (await groupMetadata(menu.target))?.subject || 'grupo';
+    if (option.action !== 'sair-sim') { await say('تمام، هفضل في المجموعة.'); return; }
+    const subject = (await groupMetadata(menu.target))?.subject || 'مجموعة';
     await say(await leaveGroupNow(menu.target, actor) ? `👋 خرجت من المجموعة *${subject}*.` : `لم أستطع الخروج من *${subject}* الآن. حاول بعد قليل.`);
     return;
   }
@@ -1414,7 +1428,7 @@ async function handlePollVote(message: WAMessage): Promise<void> {
       case 'privado-on': case 'privado-off': {
         groups.privateChats = option.action === 'privado-on';
         await saveEnvSetting('PRIVATE_CHATS', String(groups.privateChats)).catch(() => {});
-        await sendOwnerHub(menu.chat, groups.privateChats ? '💬 Pronto: privado ligado.' : '💬 تم: الخاص متوقف (المجموعات فقط).');
+        await sendOwnerHub(menu.chat, groups.privateChats ? '💬 تم: الخاص شغال.' : '💬 تم: الخاص متوقف (المجموعات فقط).');
         return;
       }
       case 'novos-ativo': case 'novos-silenciado': {
@@ -1448,7 +1462,7 @@ function ownerInSilencedText(on: boolean): string {
 /** Comandos só de quem cuida do bot: !entrar, !sair, !grupos, !privado. */
 async function handleOwnerGroupCommand(command: GroupOwnerCommand, text: string, message: WAMessage, actor: string): Promise<void> {
   if (!(await isAdmin(message))) {
-    log.warn(`${actor} tentou !${command}`, 'só quem cuida do bot pode');
+    log.warn(`${actor} tentou !${command}`, 'اللي بيدير البوت بس');
     await reply(message, `مَن يدير البوت وحده يستطيع استخدام *!${command}*.`);
     return;
   }
@@ -1462,7 +1476,7 @@ async function handleOwnerGroupCommand(command: GroupOwnerCommand, text: string,
     }
     groups.ownerInSilenced = value;
     const saved = await saveEnvSetting('OWNER_IN_SILENCED_GROUPS', String(value)).then(() => true, () => false);
-    log.info(`${actor} usou !grupos dono`, value ? 'atendido nos silenciados' : 'calado nos silenciados');
+    log.info(`${actor} استخدم !مجموعات المالك`, value ? 'atendido nos silenciados' : 'calado nos silenciados');
     await reply(message, ownerInSilencedText(value) + (saved ? '' : SAVE_FAILED));
     return;
   }
@@ -1472,14 +1486,14 @@ async function handleOwnerGroupCommand(command: GroupOwnerCommand, text: string,
       if (!state) { await reply(message, 'استخدم *!مجموعات جديد نشط* أو *!مجموعات جديد مكتوم*.'); return; }
       groups.newGroups = state;
       const saved = await saveEnvSetting('NEW_GROUPS', `${state}s`).then(() => true, () => false);
-      log.info(`${actor} usou !grupos novos`, `grupos novos: ${state}s`);
+      log.info(`${actor} استخدم !مجموعات جديد`, `المجموعات الجديدة: ${state}`);
       await reply(message, (state === 'ativo'
         ? '🔊 تم: في المجموعات التي أدخلها من الآن أبدأ *مُستجيبًا*.'
         : '🔇 تم: في المجموعات التي أدخلها من الآن أبدأ *صامتًا*. لتشغيل واحدة منها: *!تشغيل* مع رقمها من *!مجموعات*.') +
         (saved ? '' : SAVE_FAILED));
       return;
     }
-    log.info(`${actor} usou !grupos`);
+    log.info(`${actor} استخدم !مجموعات`);
     await reply(message, await groupListText());
     await sendGroupListPoll(message.key.remoteJid!);
     return;
@@ -1487,13 +1501,13 @@ async function handleOwnerGroupCommand(command: GroupOwnerCommand, text: string,
   if (command === 'privado') {
     const on = parseOnOff(arg);
     if (on === undefined) {
-      await reply(message, `Conversas privadas: *${groups.privateChats ? 'ligadas' : 'desligadas'}*. Use *!privado on* ou *!privado off*.`);
+      await reply(message, `المحادثات الخاصة: *${groups.privateChats ? 'شغالة' : 'مقفولة'}*. استخدم *!خاص تشغيل* أو *!خاص إيقاف*.`);
       return;
     }
     groups.privateChats = on;
     const saved = await saveEnvSetting('PRIVATE_CHATS', String(on)).then(() => true, () => false);
-    log.info(`${actor} usou !privado ${on ? 'on' : 'off'}`);
-    await reply(message, (on ? '🔊 Pronto: respondo nas *conversas privadas*.'
+    log.info(`${actor} استخدم !خاص ${on ? 'on' : 'off'}`);
+    await reply(message, (on ? '🔊 تم: هرد في *المحادثات الخاصة*.'
       : '🔇 تم: لن أرد في *المحادثات الخاصة* بعد الآن (المجموعات فقط). مَن يدير البوت يبقى مُستجابًا له.') +
       (saved ? '' : SAVE_FAILED));
     return;
@@ -1513,7 +1527,7 @@ async function joinGroup(text: string, message: WAMessage, actor: string): Promi
   if (!code) { await reply(message, 'أرسل *!دخول* مع رابط المجموعة: *!دخول https://chat.whatsapp.com/...*'); return; }
   const info = await socket.groupGetInviteInfo(code).catch(() => undefined);
   if (!info) {
-    log.info(`${actor} usou !entrar`, 'رابط غير صالح أو منتهي');
+    log.info(`${actor} استخدم !دخول`, 'رابط غير صالح أو منتهي');
     await reply(message, 'هذا الرابط لا يعمل: ربما انتهت صلاحيته أو غيّره مشرف. اطلب رابطًا جديدًا.');
     return;
   }
@@ -1524,18 +1538,18 @@ async function joinGroup(text: string, message: WAMessage, actor: string): Promi
   let jid: string | undefined;
   try { jid = await socket.groupAcceptInvite(code); }
   catch (error) {
-    log.warn(`${actor} usou !entrar`, `não consegui entrar: ${technicalText(error)}`);
+    log.warn(`${actor} استخدم !دخول`, `مقدرتش أدخل: ${technicalText(error)}`);
     await reply(message, `لم أستطع الدخول إلى *${info.subject}*. قد تكون ممتلئة أو تغيّر الرابط.`);
     return;
   }
   if (!jid) {
-    log.info(`${actor} usou !entrar`, `pedi para entrar em "${plainName(info.subject)}" (precisa de aprovação)`);
+    log.info(`${actor} استخدم !دخول`, `طلبت أدخل "${plainName(info.subject)}" (محتاج موافقة)`);
     await reply(message, `المجموعة *${info.subject}* تطلب موافقة مشرف. طلبت الانضمام، وسأدخل عند الموافقة.`);
     return;
   }
   groups.ensure(jid);
   const config = groups.get(jid);
-  log.ok(`${actor} usou !entrar`, `entrei em "${plainName(info.subject)}" · ${config.state}`);
+  log.ok(`${actor} استخدم !دخول`, `entrei em "${plainName(info.subject)}" · ${config.state}`);
   if (config.state === 'ativo') await send(jid, { text: GREETING }).catch(() => {});
   await reply(message, `✅ Entrei em *${info.subject}* (${people(info.size ?? info.participants.length)}). ` +
     (config.state === 'ativo' ? 'أنا *أرد* هناك بالفعل.' : 'أنا *صامت* هناك (المجموعات الجديدة تبدأ مكتومة).'));
@@ -1546,7 +1560,7 @@ async function joinGroup(text: string, message: WAMessage, actor: string): Promi
 async function leaveGroup(text: string, message: WAMessage, actor: string): Promise<void> {
   const here = message.key.remoteJid!;
   const { target, rest } = parseTarget(text);
-  const confirmed = /^(sim|confirmar)$/i.test(rest.trim());
+  const confirmed = /^(sim|confirmar|نعم|أيوه|ايوة|تمام)$/i.test(rest.trim());
   let jid: string | undefined;
   if (typeof target === 'number') jid = groupListing[target - 1];
   else if (isGroupJid(here)) jid = here;
@@ -1555,23 +1569,23 @@ async function leaveGroup(text: string, message: WAMessage, actor: string): Prom
       : 'أرسل *!مجموعات* أولًا لرؤية الأرقام، ثم *!خروج* مع رقم المجموعة.');
     return;
   }
-  const name = (await groupMetadata(jid))?.subject || 'grupo';
-  const again = typeof target === 'number' ? `!sair ${target} sim` : '!sair sim';
+  const name = (await groupMetadata(jid))?.subject || 'مجموعة';
+  const again = typeof target === 'number' ? `!خروج ${target} نعم` : '!خروج نعم';
   if (!confirmed) { await reply(message, `سأخرج من المجموعة *${name}*. للتأكيد أرسل *${again}*.`); return; }
-  if (jid === here) await reply(message, 'Saindo do grupo. Tchau! 👋');
+  if (jid === here) await reply(message, 'خارج من المجموعة. سلام! 👋');
   const left = await leaveGroupNow(jid, actor);
   if (jid !== here) await reply(message, left ? `👋 خرجت من المجموعة *${name}*.` : `لم أستطع الخروج من *${name}* الآن. حاول بعد قليل.`);
 }
 
 /** Sai do grupo e esquece as escolhas dele. */
 async function leaveGroupNow(jid: string, actor: string): Promise<boolean> {
-  const name = plainName((await groupMetadata(jid))?.subject) || 'grupo';
+  const name = plainName((await groupMetadata(jid))?.subject) || 'مجموعة';
   try { await socket.groupLeave(jid); }
-  catch (error) { log.warn(`${actor} pediu para sair de "${name}"`, technicalText(error)); return false; }
+  catch (error) { log.warn(`${actor} طلب يخرج من "${name}"`, technicalText(error)); return false; }
   groups.forget(jid);
   groupCache.delete(jid);
   groupListing = groupListing.map(id => id === jid ? '' : id);
-  log.ok(`${actor} pediu para sair do grupo`, `saí de "${name}"`);
+  log.ok(`${actor} طلب يخرج من المجموعة`, `saí de "${name}"`);
   return true;
 }
 
@@ -1591,7 +1605,7 @@ async function handleGroupAdminCommand(command: GroupAdminCommand, text: string,
   const scope = commandScope({ inGroup: isGroupJid(here), owner, command, target: parsed.target });
   if (scope !== 'alvo') {
     if (!owner && !(await isGroupAdmin(message))) {
-      log.info(`${actor} tentou !${command}`, 'só os adms do grupo podem');
+      log.info(`${actor} tentou !${command}`, 'مشرفين المجموعة بس');
       await reply(message, `مشرفو المجموعة فقط يستطيعون استخدام *!${command}*.`);
       return;
     }
@@ -1618,11 +1632,11 @@ async function handleGroupAdminCommand(command: GroupAdminCommand, text: string,
     }
   }
   const single = jids.length === 1 ? jids[0]! : undefined;
-  const where = single ? (single === here ? 'neste grupo' : `em *${(await groupMetadata(single))?.subject || 'grupo'}*`) : `em *${jids.length} grupos*`;
+  const where = single ? (single === here ? 'في المجموعة دي' : `في *${(await groupMetadata(single))?.subject || 'مجموعة'}*`) : `في *${jids.length}* مجموعة`;
 
   let answer: string;
   if (command === 'painel') {
-    log.info(`${actor} usou !painel${prefix ? ` ${prefix}` : ''}`, single === here ? undefined : await groupName(single!));
+    log.info(`${actor} استخدم !لوحة${prefix ? ` ${prefix}` : ''}`, single === here ? undefined : await groupName(single!));
     if (single !== here) { await sendGroupPanel(here, single!, { who: 'dono', quoted: message }); return; }
     await sendPanelPrivately(message, here, owner);
     return;
@@ -1682,25 +1696,25 @@ async function terminalGroupCommand(name: 'grupos' | 'privado', arg: string | un
   if (name === 'grupos' && arg?.toLowerCase() === 'dono') {
     const value = parseOwnerInSilenced(line.trim().split(/\s+/)[2]);
     if (value === undefined) {
-      log.info(`dono nos grupos silenciados: ${groups.ownerInSilenced ? 'atendido' : 'calado'}`, 'use: grupos dono calado · grupos dono responde');
+      log.info(`المالك في المجموعات المكتومة: ${groups.ownerInSilenced ? 'atendido' : 'calado'}`, 'استخدم: مجموعات المالك ساكت · مجموعات المالك يرد');
       return;
     }
     groups.ownerInSilenced = value;
     await saveEnvSetting('OWNER_IN_SILENCED_GROUPS', String(value)).catch(() => {});
-    log.info(`dono nos grupos silenciados: ${value ? 'atendido' : 'calado'}`);
+    log.info(`المالك في المجموعات المكتومة: ${value ? 'atendido' : 'calado'}`);
     return;
   }
   if (name === 'grupos' && arg?.toLowerCase() !== 'novos') { log.block(plain(await groupListText())); return; }
   if (name === 'grupos') {
     const state = parseGroupState(line.trim().split(/\s+/)[2]);
-    if (!state) { log.info('use: grupos novos ativos · grupos novos silenciados'); return; }
+    if (!state) { log.info('استخدم: مجموعات جديد شغالة · مجموعات جديد مكتومة'); return; }
     groups.newGroups = state;
     await saveEnvSetting('NEW_GROUPS', `${state}s`).catch(() => {});
-    log.info(`grupos novos: ${state}s`);
+    log.info(`المجموعات الجديدة: ${state}`);
     return;
   }
   const on = parseOnOff(arg);
-  if (on === undefined) { log.info(`conversas privadas: ${groups.privateChats ? 'ligadas' : 'desligadas'}`, 'use: privado on · privado off'); return; }
+  if (on === undefined) { log.info(`المحادثات الخاصة: ${groups.privateChats ? 'ligadas' : 'desligadas'}`, 'استخدم: خاص تشغيل · خاص إيقاف'); return; }
   groups.privateChats = on;
   await saveEnvSetting('PRIVATE_CHATS', String(on)).catch(() => {});
   log.info(`conversas privadas ${on ? 'ligadas' : 'desligadas'}`);
@@ -1825,7 +1839,7 @@ Promise<{ ok: boolean; to?: string; sound?: boolean; erro?: string }> {
   try {
     jid = (await socket.onWhatsApp(...phoneVariants(number)))?.find(entry => entry.exists)?.jid;
   } catch (error) {
-    log.warn('verificação do número falhou', technicalText(error));
+    log.warn('التحقق من الرقم فشل', technicalText(error));
     return { ok: false, erro: 'تعذّر التحقق من الرقم الآن. حاول مرة أخرى.' };
   }
   if (!jid) return { ok: false, erro: 'هذا الرقم ليس على واتساب.' };
@@ -1839,14 +1853,14 @@ Promise<{ ok: boolean; to?: string; sound?: boolean; erro?: string }> {
       const fits = info && info.width <= 512 && info.height <= 512 &&
         input.data.length <= (info.animated ? MAX_ANIMATED_BYTES : MAX_STATIC_BYTES * 4);
       if (fits) {
-        await retryOnce(() => send(target, { sticker: input.data, isAnimated: !!info?.animated, width: 512, height: 512 }), 'envio pela página');
+        await retryOnce(() => send(target, { sticker: input.data, isAnimated: !!info?.animated, width: 512, height: 512 }), 'إرسال من الصفحة');
         log.ok('الصفحة: أرسلت ملصقًا جاهزًا', `${to} · ${seconds(performance.now() - started)}`);
         return { ok: true, to, sound: false };
       }
     }
     if (STILL_TYPE.test(input.type ?? '') || STILL_EXT.test(input.name ?? '')) {
       const result = await createStaticSticker(input.data, undefined, STICKER_META);
-      await retryOnce(() => send(target, { sticker: result.sticker, isAnimated: false, width: 512, height: 512 }), 'envio pela página');
+      await retryOnce(() => send(target, { sticker: result.sticker, isAnimated: false, width: 512, height: 512 }), 'إرسال من الصفحة');
       log.ok('الصفحة: أرسلت ملصقًا ثابتًا', `${to} · ${seconds(performance.now() - started)}`);
       return { ok: true, to, sound: false };
     }
@@ -1857,22 +1871,22 @@ Promise<{ ok: boolean; to?: string; sound?: boolean; erro?: string }> {
         const sent = await retryOnce(async () => {
           await pacer.wait();
           return sendSoundSticker(socket!, target, { sticker: result.sticker, audio: result.audio!, durationMs: result.durationMs });
-        }, 'envio pela página (som)');
+        }, 'إرسال من الصفحة (بصوت)');
         soundMemory.remember(sent.id, sent.audio);
         withSound = true;
       } catch (error) {
-        reportError(error, 'envio pela página (som)', { silent: true });
+        reportError(error, 'إرسال من الصفحة (بصوت)', { silent: true });
       }
     }
     if (!withSound) {
       const plain = result.soundOnly ? await createAnimatedSticker(input.data, { maxSeconds: MAX_SECONDS, meta: STICKER_META }) : result;
-      await retryOnce(() => send(target, { sticker: plain.sticker, isAnimated: plain.animated, width: 512, height: 512 }), 'envio pela página');
+      await retryOnce(() => send(target, { sticker: plain.sticker, isAnimated: plain.animated, width: 512, height: 512 }), 'إرسال من الصفحة');
     }
     log.ok('الصفحة: أرسلت ملصقًا', `${to} · ${withSound ? 'بالصوت' : 'بدون صوت'} · ${seconds(performance.now() - started)}`);
     return { ok: true, to, sound: withSound };
   } catch (error) {
     if (error instanceof ConversionError) return { ok: false, erro: error.message };
-    const { footer } = reportError(new SendError(technicalText(error), { cause: error }), 'envio pela página', { code: 'ENVIO-PAGINA', silent: true });
+    const { footer } = reportError(new SendError(technicalText(error), { cause: error }), 'إرسال من الصفحة', { code: 'إرسال-الصفحة', silent: true });
     return { ok: false, erro: `تعذّر الإرسال. ${footer}` };
   }
 }
@@ -1891,7 +1905,7 @@ async function localInboxTarget(): Promise<string> {
   if (!LOCAL_INBOX_TO) return own;
   const found = (await socket.onWhatsApp(...phoneVariants(LOCAL_INBOX_TO)).catch(() => undefined))?.find(r => r.exists);
   inboxJid = found?.jid ?? own;
-  if (!found) log.warn('entrada local', `o número ${LOCAL_INBOX_TO.slice(0, 4)}… não foi achado no WhatsApp; mando para o próprio número do bot`);
+  if (!found) log.warn('المدخل المحلي', `الرقم ${LOCAL_INBOX_TO.slice(0, 4)}… مش موجود على واتساب؛ هبعت لرقم البوت نفسه`);
   return inboxJid;
 }
 
@@ -1900,7 +1914,7 @@ async function sendInboxSticker(input: InboxSticker): Promise<InboxResult> {
   let info: ReturnType<typeof inspectWebp>;
   try { info = inspectWebp(input.webp); }
   catch { throw new InboxError('لم أستطع قراءة هذا الملصق (WebP غير صالح).'); }
-  if (info.width > 512 || info.height > 512) throw new InboxError('A figurinha passa de 512×512.');
+  if (info.width > 512 || info.height > 512) throw new InboxError('الملصق أكبر من 512×512.');
   // Parada grande demais (sem som): comprime de novo. Animada grande demais: recusa (recomprimir estraga a animação).
   if (!info.animated && !input.audio && input.webp.length > MAX_STATIC_BYTES) {
     input = { ...input, webp: (await createStaticSticker(input.webp, 'inteiro')).sticker };
@@ -1921,17 +1935,17 @@ async function sendInboxSticker(input: InboxSticker): Promise<InboxResult> {
       const visual = info.animated ? sticker : addStickerMetadata(await stillToAnimated(input.webp, durationMs),
         { packName: input.pack ?? STICKER_META.packName, publisher: input.publisher ?? STICKER_META.publisher, emojis });
       if (visual.length > MAX_SOUND_BYTES) throw new InboxError('حجم الملصق بالصوت تجاوز 1 ميغابايت.');
-      const sent = await retryOnce(async () => { await pacer.wait(); return sendSoundSticker(socket, to, { sticker: visual, audio, durationMs: Math.max(info.durationMs, durationMs) }); }, 'Envio com som');
+      const sent = await retryOnce(async () => { await pacer.wait(); return sendSoundSticker(socket, to, { sticker: visual, audio, durationMs: Math.max(info.durationMs, durationMs) }); }, 'إرسال بصوت');
       soundMemory.remember(sent.id, sent.audio);
       withSound = true;
     } catch (error) {
-      reportError(error, 'entrada local (som)', { silent: true });
-      log.warn('entrada local', `o som não foi aceito, mando sem som · ${technicalText(error)}`);
+      reportError(error, 'المدخل المحلي (بصوت)', { silent: true });
+      log.warn('المدخل المحلي', `الصوت مااتقبلش، هبعت بدون صوت · ${technicalText(error)}`);
     }
   }
-  if (!withSound) await retryOnce(() => send(to, { sticker, isAnimated: info.animated, width: 512, height: 512 }), 'Envio da figurinha');
+  if (!withSound) await retryOnce(() => send(to, { sticker, isAnimated: info.animated, width: 512, height: 512 }), 'إرسال الملصق');
   stats.stickers++;
-  log.ok('entrada local mandou uma figurinha', `${withSound ? 'com som' : 'sem som'} · ${seconds(performance.now() - started)}`);
+  log.ok('المدخل المحلي بعت ملصق', `${withSound ? 'بصوت' : 'بدون صوت'} · ${seconds(performance.now() - started)}`);
   return { withSound, to: maskedNumber(to) };
 }
 
@@ -1964,9 +1978,9 @@ async function sendInboxStill(file: InboxFile): Promise<InboxResult> {
   const started = performance.now();
   const result = await createStaticSticker(file.data, file.fit, STICKER_META);
   const to = await localInboxTarget();
-  await retryOnce(() => send(to, { sticker: result.sticker, isAnimated: false, width: 512, height: 512 }), 'Envio da figurinha');
+  await retryOnce(() => send(to, { sticker: result.sticker, isAnimated: false, width: 512, height: 512 }), 'إرسال الملصق');
   stats.stickers++;
-  log.ok('entrada local: arquivo virou figurinha', `parada · ${seconds(performance.now() - started)}`);
+  log.ok('المدخل المحلي: الملف بقى ملصق', `parada · ${seconds(performance.now() - started)}`);
   return { withSound: false, to: maskedNumber(to) };
 }
 
@@ -1978,22 +1992,22 @@ async function sendInboxMoving(file: InboxFile): Promise<InboxResult> {
   let notice: string | undefined;
   if (result.audio && !result.audioSilent) {
     try {
-      const sent = await retryOnce(async () => { await pacer.wait(); return sendSoundSticker(socket, to, { sticker: result.sticker, audio: result.audio!, durationMs: result.durationMs }); }, 'Envio com som');
+      const sent = await retryOnce(async () => { await pacer.wait(); return sendSoundSticker(socket, to, { sticker: result.sticker, audio: result.audio!, durationMs: result.durationMs }); }, 'إرسال بصوت');
       soundMemory.remember(sent.id, sent.audio);
       withSound = true;
     } catch (error) {
-      reportError(error, 'entrada local (som)', { silent: true });
-      notice = 'o WhatsApp recusou a versão com som';
+      reportError(error, 'المدخل المحلي (بصوت)', { silent: true });
+      notice = 'واتساب رفض النسخة بصوت';
     }
-  } else if (result.hasAudio && result.audioSilent) notice = 'o áudio está mudo';
+  } else if (result.hasAudio && result.audioSilent) notice = 'الصوت فاضي';
   if (!withSound) {
     // A versão feita para ir com som pode passar dos limites da figurinha comum (500 KB, 10 s): refaz sem som.
     const plain = result.soundOnly ? await createAnimatedSticker(file.data, { fit: file.fit, maxSeconds: MAX_SECONDS, meta: STICKER_META }) : result;
-    await retryOnce(() => send(to, { sticker: plain.sticker, isAnimated: plain.animated, width: 512, height: 512 }), 'Envio da figurinha');
+    await retryOnce(() => send(to, { sticker: plain.sticker, isAnimated: plain.animated, width: 512, height: 512 }), 'إرسال الملصق');
   }
-  if (result.trimmed) notice = [notice, `usei só os primeiros ${Math.round(result.durationMs / 1000)} s`].filter(Boolean).join(' · ');
+  if (result.trimmed) notice = [notice, `استخدمت أول ${Math.round(result.durationMs / 1000)} s`].filter(Boolean).join(' · ');
   stats.stickers++;
-  log.ok('entrada local: arquivo virou figurinha', `${withSound ? 'com som' : 'sem som'} · ${seconds(performance.now() - started)}`);
+  log.ok('المدخل المحلي: الملف بقى ملصق', `${withSound ? 'بصوت' : 'بدون صوت'} · ${seconds(performance.now() - started)}`);
   return { withSound, to: maskedNumber(to), notice };
 }
 
@@ -2003,10 +2017,10 @@ function startInbox(): void {
   const server = startLocalInbox({
     port: LOCAL_INBOX_PORT, token: inboxToken, online: () => online, handle: sendInboxSticker,
     handleFile: sendInboxFile, maxFileBytes: MAX_INPUT_BYTES,
-    onError: error => { reportError(error, 'entrada local'); },
+    onError: error => { reportError(error, 'المدخل المحلي'); },
   });
-  server.on('error', error => log.warn(`a entrada local (porta ${LOCAL_INBOX_PORT}) não abriu`, `${error.message} · mude LOCAL_INBOX_PORT no .env`));
-  server.on('listening', () => log.info('mandar figurinhas do computador', `abra http://localhost:${LOCAL_INBOX_PORT}`));
+  server.on('error', error => log.warn(`المدخل المحلي (بورت ${LOCAL_INBOX_PORT}) مافتحش`, `${error.message} · mude LOCAL_INBOX_PORT no .env`));
+  server.on('listening', () => log.info('تبعت ملصقات من الكمبيوتر', `abra http://localhost:${LOCAL_INBOX_PORT}`));
 }
 
 /** "entrada" na janela: a página para arrastar arquivos, e o endereço e a senha para extensões e programas. */
@@ -2047,14 +2061,14 @@ async function connect(pairNumber?: string): Promise<void> {
   const credsFile = join(AUTH_DIR, 'creds.json');
   const sessionFound = existsSync(credsFile);
   setSessionInfo({ found: sessionFound, registered: sessionRegistered, dir: AUTH_DIR });
-  log.info('sessão', sessionFound
-    ? `sessão salva encontrada em ${AUTH_DIR}${sessionRegistered ? ' (registrada)' : ' (ainda não registrada: vai pedir o código)'}`
-    : `nenhuma sessão salva em ${AUTH_DIR}: vou pedir o QR`);
+  log.info('الجلسة', sessionFound
+    ? `لقيت جلسة محفوظة في ${AUTH_DIR}${sessionRegistered ? ' (registrada)' : ' (لسه متسجلتش: هطلب الكود)'}`
+    : `مفيش جلسة محفوظة في ${AUTH_DIR}: هطلب رمز QR`);
   const { version, fromWhatsApp } = await whatsAppVersion();
-  if (DEBUG) log.debug(`versão do WhatsApp Web ${version.join('.')} (${fromWhatsApp ? 'perguntada ao WhatsApp' : 'reserva: não deu para perguntar'})`);
+  if (DEBUG) log.debug(`نسخة WhatsApp Web ${version.join('.')} (${fromWhatsApp ? 'اتسأل واتساب' : 'احتياطي: مقدرتش أسأل'})`);
   const current = makeWASocket({ version, auth: state, logger, markOnlineOnConnect: false, syncFullHistory: false });
   socket = current;
-  current.ev.on('creds.update', () => { saveCreds().catch(error => logError('não consegui salvar a sessão do WhatsApp', error, technicalText(error))); });
+  current.ev.on('creds.update', () => { saveCreds().catch(error => logError('مقدرتش أحفظ جلسة واتساب', error, technicalText(error))); });
   // WhatsApp closes the socket when the code is asked for before the handshake finished, so the request goes
   // out on the first QR (the handshake is done by then). The timer is the fallback for a server that sends no QR.
   let pairingAsked = false;
@@ -2066,7 +2080,7 @@ async function connect(pairNumber?: string): Promise<void> {
       pairingWaiter = undefined;
     }).catch(error => {
       const status = (error as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
-      log.warn('pairing code failed', `${technicalText(error)} · status ${status ?? 'sem código'}`);
+      log.warn('فشل كود الاقتران', `${technicalText(error)} · الحالة ${status ?? 'من غير كود'}`);
       pairingWaiter?.reject(error instanceof Error ? error : new Error(String(error)));
       pairingWaiter = undefined;
       if (socket === current) {
@@ -2095,7 +2109,7 @@ async function connect(pairNumber?: string): Promise<void> {
       markConnected();
       sessionRegistered = true;
       online = true;
-      if (connectedOnce) log.ok('conectado de novo');
+      if (connectedOnce) log.ok('اتصلت تاني');
       else {
         connectedOnce = true;
         if (qrShown) header(VERSION); // tira o QR da tela
@@ -2116,18 +2130,18 @@ async function connect(pairNumber?: string): Promise<void> {
       const fatal = rejectedLink
         ? undefined
         : status === DisconnectReason.loggedOut
-        ? { code: 'SESSAO-DESCONECTADA', text: `قطع الهاتف اتصال البوت. احذف المجلد "${AUTH_DIR}" وأعد التشغيل لتوليد رمز QR آخر.` }
+        ? { code: 'جلسة-مقطوعة', text: `قطع الهاتف اتصال البوت. احذف المجلد "${AUTH_DIR}" وأعد التشغيل لتوليد رمز QR آخر.` }
         : status === DisconnectReason.connectionReplaced
-          ? { code: 'SESSAO-DUPLICADA', text: 'نسخة أخرى من البوت فتحت هذه الجلسة. أغلق الأخرى قبل تشغيل هذه.' }
+          ? { code: 'جلسة-مكررة', text: 'نسخة أخرى من البوت فتحت هذه الجلسة. أغلق الأخرى قبل تشغيل هذه.' }
           : status === DisconnectReason.forbidden
-            ? { code: 'NUMERO-BLOQUEADO', text: 'رفض واتساب الاتصال (403). ربما تم حظر الرقم.' }
+            ? { code: 'رقم-محظور', text: 'رفض واتساب الاتصال (403). ربما تم حظر الرقم.' }
             : status === CLIENT_TOO_OLD && ++tooOldInARow >= 3
-              ? { code: 'WHATSAPP-VERSAO', text: 'رفض واتساب إصدار البوت (405) ثلاث مرات. تحقق من الإنترنت وأعد فتح البوت: يبحث عن تحديث عند الفتح.' }
+              ? { code: 'نسخة-واتساب', text: 'رفض واتساب إصدار البوت (405) ثلاث مرات. تحقق من الإنترنت وأعد فتح البوت: يبحث عن تحديث عند الفتح.' }
               : undefined;
       if (fatal) {
-        const entry = errorLog.record(lastDisconnect?.error ?? new Error(fatal.text), 'conexão', { status }, { code: fatal.code });
+        const entry = errorLog.record(lastDisconnect?.error ?? new Error(fatal.text), 'الاتصال', { status }, { code: fatal.code });
         detachPrompt();
-        logError(fatal.text, undefined, `erro ${fatal.code} · ref ${entry.ref}`);
+        logError(fatal.text, undefined, `غلط ${fatal.code} · مرجع ${entry.ref}`);
         process.exit(1);
       }
       if (rejectedLink) {
@@ -2145,12 +2159,12 @@ async function connect(pairNumber?: string): Promise<void> {
       online = false;
       // "restartRequired" é a troca normal de conexão logo depois de escanear o QR: não é queda.
       if (status === CLIENT_TOO_OLD)
-        log.warn(`o WhatsApp recusou a versão do bot (405) · tentando com a versão atual em ${seconds(delay)}`);
+        log.warn(`واتساب رفض نسخة البوت (405) · بحاول بالنسخة الحالية بعد ${seconds(delay)}`);
       else if (status !== DisconnectReason.restartRequired)
-        log.warn(`conexão caiu · tentando de novo em ${seconds(delay)}`,
-          reconnectAttempt > 3 ? 'confira a internet; o que chegar nesse tempo será respondido quando voltar' : undefined);
+        log.warn(`الاتصال قطع · بحاول تاني بعد ${seconds(delay)}`,
+          reconnectAttempt > 3 ? 'اتأكد من النت؛ اللي هيوصل في الوقت ده هرد عليه لما أرجع' : undefined);
       clearTimeout(reconnectTimer);
-      reconnectTimer = setTimeout(() => { connect().catch(error => logError('falha ao reconectar', error, technicalText(error))); }, delay);
+      reconnectTimer = setTimeout(() => { connect().catch(error => logError('فشل إعادة الاتصال', error, technicalText(error))); }, delay);
     }
   });
   // Grupos: o bot entrou num grupo novo (alguém o adicionou, ou !entrar), mudou nome/adms, ou saiu.
@@ -2162,7 +2176,7 @@ async function connect(pairNumber?: string): Promise<void> {
   current.ev.on('groups.upsert', metas => {
     for (const meta of metas) {
       groupCache.set(meta.id, { meta, at: Date.now() });
-      if (groups.ensure(meta.id)) log.info(`entrei no grupo ${plainName(meta.subject) || 'sem nome'}`, `${groups.get(meta.id).state} · mande !grupos no privado do bot para ver`);
+      if (groups.ensure(meta.id)) log.info(`دخلت مجموعة ${plainName(meta.subject) || 'بدون اسم'}`, `${groups.get(meta.id).state} · ابعت !مجموعات في خاص البوت تشوف`);
     }
   });
   current.ev.on('groups.update', updates => { for (const update of updates) if (update.id) groupCache.delete(update.id); });
@@ -2171,7 +2185,7 @@ async function connect(pairNumber?: string): Promise<void> {
     const me = [current.user?.id, current.user?.lid].filter(Boolean).map(jid => jid!.replace(/:\d+@/, '@'));
     if (action === 'remove' && participants.some(p => me.includes(p.id) || (!!p.phoneNumber && me.includes(p.phoneNumber)))) {
       groups.forget(id);
-      log.info('saí de um grupo', 'fui removido ou saí');
+      log.info('خرجت من مجموعة', 'اتشلت أو خرجت');
     }
   });
   current.ev.on('messages.upsert', ({ messages, type }) => {
@@ -2187,7 +2201,7 @@ async function connect(pairNumber?: string): Promise<void> {
         continue;
       }
       onMessage(message).catch(error => {
-        const { code, ref } = reportError(error, 'ler mensagem');
+        const { code, ref } = reportError(error, 'قراءة رسالة');
         // Antes o erro ficava só no registro: para quem mandou, o bot simplesmente não respondia.
         void notice(message, `falha-leitura|${message.key.id}`,
           `حدث خطأ غير متوقع وأنا أقرأ رسالتك. جرّب مرة أخرى. (${code} · ${ref})`).catch(() => {});
@@ -2213,12 +2227,12 @@ process.on('SIGINT', () => { void shutdown('SIGINT'); });
 process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
 // Erro solto numa promessa: registra e segue. Exceção não tratada: o estado pode estar quebrado, então registra
 // e sai com o código de queda; o inicializador reabre o bot e os pedidos salvos em dados/ são retomados.
-process.on('unhandledRejection', error => { reportError(error, 'processo (promessa sem tratamento)'); });
+process.on('unhandledRejection', error => { reportError(error, 'العملية (promise من غير معالجة)'); });
 process.on('uncaughtException', error => {
   const entry = errorLog.record(error, 'processo (queda)');
   soundMemory.flush();
   detachPrompt();
-  logError(`o bot caiu  ${entry.code} · ref ${entry.ref}`, error, technicalText(error));
+  logError(`البوت وقع  ${entry.code} · مرجع ${entry.ref}`, error, technicalText(error));
   process.exit(EXIT_CRASH);
 });
 
@@ -2234,7 +2248,7 @@ function reopenNote(): string | undefined {
   if (process.env.BOT_REOPENED === 'atualizacao') return paint.cyan('↑ تم التحديث الآن');
   if (process.env.BOT_REOPENED === 'queda') {
     const last = errorLog.list(1)[0];
-    return paint.yellow(`↻ أُعيد الفتح بعد انقطاع${last ? ` · اكتب erros ${last.ref} لرؤية السبب` : ''}`);
+    return paint.yellow(`↻ أُعيد الفتح بعد انقطاع${last ? ` · اكتب أخطاء ${last.ref} لرؤية السبب` : ''}`);
   }
   return undefined;
 }
@@ -2249,7 +2263,7 @@ if (problems.length) {
     '  Windows: winget install Gyan.FFmpeg · Linux: sudo apt install ffmpeg · macOS: brew install ffmpeg');
   process.exit(1);
 }
-status(false, 'conectando...');
+status(false, 'بيتصل...');
 startInbox();
 // Figurinha com som recebida: lê o áudio antes que o Baileys o descarte (necessário para o !video).
 installSoundStickerDecoder();

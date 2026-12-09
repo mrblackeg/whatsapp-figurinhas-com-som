@@ -67,7 +67,7 @@ export type WebpInfo ={ width: number; height: number; animated: boolean; frames
 export function inspectWebp(data: Buffer): WebpInfo {
   if (data.length < 20 || data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 8, 12) !== 'WEBP')
     throw new Error('ليس ملف WebP.');
-  if (data.readUInt32LE(4) + 8 !== data.length) throw new Error('Tamanho RIFF inconsistente.');
+  if (data.readUInt32LE(4) + 8 !== data.length) throw new Error('حجم RIFF مش متظبط.');
   let offset = 12, width = 0, height = 0, animated = false, frames = 0, durationMs = 0;
   while (offset + 8 <= data.length) {
     const type = data.toString('ascii', offset, offset + 4);

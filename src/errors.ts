@@ -45,30 +45,30 @@ export function classifyError(error: unknown): ClassifiedError {
   const text = technicalText(error);
   if (error instanceof ConversionError) return { code: error.code, user: `لم أستطع إنشاء الملصق: ${error.message}` };
   if (error instanceof LinkError) return { code: error.code, user: error.message };
-  if (error instanceof DownloadError) return { code: 'WA-DOWNLOAD', user: 'لم أستطع تنزيل الملف من واتساب (ربما انتهت صلاحيته). أرسله مرة أخرى.' };
-  if (error instanceof TimeoutError) return { code: 'DEMOROU', user: 'استغرقت المعالجة وقتًا طويلًا. جرّب فيديو أقصر أو أخف.' };
-  if (codes.includes('ENOSPC')) return { code: 'DISCO-CHEIO', user: 'لا توجد مساحة حرة على جهاز البوت. أبلغ مَن يديره.' };
+  if (error instanceof DownloadError) return { code: 'تنزيل-واتساب', user: 'لم أستطع تنزيل الملف من واتساب (ربما انتهت صلاحيته). أرسله مرة أخرى.' };
+  if (error instanceof TimeoutError) return { code: 'وقت-طويل', user: 'استغرقت المعالجة وقتًا طويلًا. جرّب فيديو أقصر أو أخف.' };
+  if (codes.includes('ENOSPC')) return { code: 'مساحة-الجهاز', user: 'لا توجد مساحة حرة على جهاز البوت. أبلغ مَن يديره.' };
   if (codes.includes('ENOMEM') || /out of memory|allocation failed/i.test(text))
-    return { code: 'MEMORIA', user: 'نفدت ذاكرة جهاز البوت. جرّب فيديو أصغر.' };
+    return { code: 'ذاكرة', user: 'نفدت ذاكرة جهاز البوت. جرّب فيديو أصغر.' };
   if (error instanceof ToolError) {
-    if (/não foi encontrado/.test(error.message)) return { code: 'FFMPEG-FALTA', user: 'البوت بلا FFmpeg مثبّت. أبلغ مَن يديره.' };
-    if (/tempo limite/.test(error.message)) return { code: 'FFMPEG-TEMPO', user: 'استغرق التحويل وقتًا طويلًا. جرّب فيديو أقصر أو أخف.' };
-    return { code: 'FFMPEG', user: 'فشل المحوّل مع هذا الملف. جرّب فيديو آخر.' };
+    if (/غير موجود/.test(error.message)) return { code: 'تحويل-مفقود', user: 'البوت بلا FFmpeg مثبّت. أبلغ مَن يديره.' };
+    if (/الوقت المسموح/.test(error.message)) return { code: 'تحويل-وقت', user: 'استغرق التحويل وقتًا طويلًا. جرّب فيديو أقصر أو أخف.' };
+    return { code: 'تحويل', user: 'فشل المحوّل مع هذا الملف. جرّب فيديو آخر.' };
   }
   const network = codes.some(code => NETWORK_CODES.has(code)) || NETWORK_TEXT.test(text);
   if (error instanceof SendError)
     return network
-      ? { code: 'ENVIO-REDE', user: 'صنعت الملصق، لكن الإنترنت انقطع وقت الإرسال. حاول مرة أخرى.' }
-      : { code: 'ENVIO', user: 'صنعت الملصق، لكن واتساب لم يقبل الإرسال. حاول مرة أخرى.' };
-  if (network) return { code: 'REDE', user: 'انقطع الاتصال بالإنترنت في المنتصف. حاول بعد قليل.' };
-  return { code: 'INTERNO', user: 'Algo deu errado do meu lado.' };
+      ? { code: 'إرسال-شبكة', user: 'صنعت الملصق، لكن الإنترنت انقطع وقت الإرسال. حاول مرة أخرى.' }
+      : { code: 'إرسال', user: 'صنعت الملصق، لكن واتساب لم يقبل الإرسال. حاول مرة أخرى.' };
+  if (network) return { code: 'شبكة', user: 'انقطع الاتصال بالإنترنت في المنتصف. حاول بعد قليل.' };
+  return { code: 'داخلي', user: 'حصلت مشكلة من ناحيتي.' };
 }
 
 /** Referência curta e única de um erro (6 letras/números). */
 export const newErrorRef = () => randomBytes(3).toString('hex');
 
 /** Linha que vai no fim da resposta ao usuário. */
-export const errorFooter = (code: string, ref: string) => `_(erro ${code} · ref ${ref})_`;
+export const errorFooter = (code: string, ref: string) => `_(غلط ${code} · مرجع ${ref})_`;
 
 export type ErrorContext = Record<string, string | number | boolean | undefined>;
 
@@ -143,20 +143,20 @@ const shortTime = (iso: string) => {
 
 /** Lista curta para o `!erros`. */
 export function formatErrorList(entries: ErrorRecord[]): string {
-  if (!entries.length) return 'Nenhum erro registrado. 🎉';
+  if (!entries.length) return 'مفيش أخطاء متسجلة. 🎉';
   return ['*آخر الأخطاء* (الأحدث أولًا):', ...entries.map(e =>
-    `${shortTime(e.at)} · *${e.code}* · ref ${e.ref} · ${e.where} — ${e.message.slice(0, 90)}`),
-  '', 'تفاصيل خطأ واحد: *!أخطاء <ref>*'].join('\n');
+    `${shortTime(e.at)} · *${e.code}* · مرجع ${e.ref} · ${e.where} — ${e.message.slice(0, 90)}`),
+  '', 'تفاصيل خطأ واحد: *!أخطاء <مرجع>*'].join('\n');
 }
 
 /** Detalhes de um erro para o `!erros <ref>`. */
 export function formatErrorDetail(entry: ErrorRecord): string {
   const context = Object.entries(entry.context ?? {}).map(([k, v]) => `${k}=${v}`).join(', ');
   return [
-    `*Erro ${entry.code}* · ref ${entry.ref}`,
-    `Quando: ${shortTime(entry.at)} · Onde: ${entry.where}`,
-    context && `Contexto: ${context}`,
-    `Mensagem: ${entry.message}`,
-    entry.stack && `Pilha:\n${entry.stack}`,
+    `*غلط ${entry.code}* · مرجع ${entry.ref}`,
+    `امتى: ${shortTime(entry.at)} · فين: ${entry.where}`,
+    context && `السياق: ${context}`,
+    `الرسالة: ${entry.message}`,
+    entry.stack && `التفاصيل:\n${entry.stack}`,
   ].filter(Boolean).join('\n');
 }
