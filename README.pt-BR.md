@@ -60,7 +60,7 @@ O bot roda no seu computador ou servidor, conectado a um número de WhatsApp com
 - 🔄 **Atualiza sozinho**: confere a cada 6 horas se saiu [versão nova](https://github.com/coelhobugado/whatsapp-figurinhas-com-som/releases), instala e reabre. Dá para desligar digitando `atualizar off` na janela do bot (ou `!atualizar off` pelo WhatsApp, para quem cuida do bot).
 - ⚡ **Rápido**: ~3–8 s por figurinha, mesmo com vídeo 1080p pesado ([veja como](#como-ficou-rápido)).
 - 🖼️ **Sem bordas pretas**: preenche o quadrado 512×512 cortando o centro, ou `inteiro` para manter a imagem toda com fundo transparente.
-- 🏷️ **Nome do pacote personalizado** ("Criada por …") gravado na figurinha.
+- 🏷️ **Nome do pacote personalizado** ("حوده حمودي💋" por padrão, trocável no `.env`) gravado na figurinha.
 - 🛟 **Nunca deixa ninguém sem resposta**: se o som falhar, manda a versão sem som e explica o motivo. Todo erro volta numa frase curta com um código (ex.: `erro REDE · ref a1b2c3`) que quem cuida do bot consulta com `!erros`.
 - 🧵 **Fila justa para grupos**: faz várias figurinhas ao mesmo tempo, reveza entre as conversas (um grupo agitado não trava o privado de ninguém) e mostra a espera com a reação 🕒, sem mensagens de "você é o 3º".
 - 👥 **Painel de grupos**: quem cuida do bot põe o bot num grupo pelo link (`!entrar`), vê todos os grupos numa lista e silencia, ativa ou sai de qualquer um pelo privado do bot. Os adms de cada grupo têm o próprio painel: silenciar, "só adms", **auto-figurinha** e nome do pacote do grupo. Veja [Grupos e privado](#grupos-e-privado).
@@ -340,7 +340,7 @@ Quem cuida do bot manda `!erros` para ver os últimos erros, ou `!erros 3f9a1c` 
 | `OWNER_IN_SILENCED_GROUPS` | `false` | `true` = quem cuida do bot continua sendo atendido nos grupos silenciados. Com `false`, lá o bot fica calado para ele também (só `!ativar` e `!painel` funcionam). `!grupos dono responde`/`calado` grava aqui. |
 | `AUTO_UPDATE` | `true` | `false` desliga a [atualização automática](#atualização-automática). O `!atualizar off`/`on` muda esse valor. |
 | `PAIRING_NUMBER` | vazio (QR code) | Número do bot, para conectar por **código** em vez de QR. Necessário quando o bot roda no mesmo celular do WhatsApp ([Termux](#termux-android)). |
-| `STICKER_PACK_NAME` | `حمودي💋` | Nome que aparece ao tocar na figurinha. |
+| `STICKER_PACK_NAME` | `حوده حمودي💋` | Nome que aparece ao tocar na figurinha. |
 | `STICKER_PUBLISHER` | vazio | Autor mostrado ao lado do nome. |
 | `AUTH_DIR` | `./sessao` | Onde a sessão do WhatsApp é salva. |
 | `QR_PORT` | `3999` | Porta da página local do QR. |

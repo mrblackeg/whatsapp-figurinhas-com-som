@@ -27,6 +27,7 @@ import {
 import { checkTools, ConversionError, ffmpegVersion } from './ffmpeg.js';
 import { downloadFromLink, LinkError, PLATFORM_NAME, youtubeStart, type FoundLink, type LinkClip } from './link-download.js';
 import { FloodGuard, Pacer, RateLimiter } from './limits.js';
+import { defaultStickerMeta } from './sticker-meta.js';
 import { CHECK_MS as WATCHDOG_CHECK_MS, IDLE_MINUTES as WATCHDOG_IDLE_MINUTES, watchdogAction } from './watchdog.js';
 import { PendingStore, slimMessage, type PendingJob } from './pending.js';
 import { FairQueue, TimeoutError, withTimeout, type AddResult, type RefusalReason } from './queue.js';
@@ -67,7 +68,7 @@ let autoUpdate = process.env.AUTO_UPDATE !== 'false';
 /** Pausa de quem faz flood (pessoa ou grupo inteiro), em minutos. 0 = sem pausa (só o limite por minuto). */
 const FLOOD_PAUSE_MINUTES = Math.max(0, Number(process.env.FLOOD_PAUSE_MINUTES ?? 10) || 0);
 /** Nome mostrado ao tocar na figurinha (metadados EXIF). */
-const STICKER_META = { packName: process.env.STICKER_PACK_NAME ?? 'حمودي💋', publisher: process.env.STICKER_PUBLISHER ?? '' };
+const STICKER_META = defaultStickerMeta();
 /** DEBUG=true registra a chegada de cada mensagem e o tempo das etapas (sem conteúdo; de números, só os 4 últimos dígitos de quem foi recusado). */
 const DEBUG = process.env.DEBUG === 'true';
 // A criptografia do WhatsApp escreve dados de sessão (com chaves) direto no console: calado, a não ser em DEBUG (e mesmo assim sem os dados).

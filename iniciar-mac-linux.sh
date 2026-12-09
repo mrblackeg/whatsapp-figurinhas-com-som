@@ -79,7 +79,7 @@ passo 'Conferindo a configuração (.env)'
 if [ ! -f .env ]; then
   cp .env.example .env
   if [ "${1:-}" != "--so-preparar" ] && [ -t 0 ]; then
-    read -r -p '   Nome que vai aparecer nas figurinhas (Enter para "Criada por Dexter"): ' nome
+    read -r -p '   Nome que vai aparecer nas figurinhas (Enter para "حوده حمودي💋"): ' nome
     if [ -n "${nome// }" ]; then
       node -e 'const fs=require("fs");fs.writeFileSync(".env",fs.readFileSync(".env","utf8").replace(/^STICKER_PACK_NAME=.*$/m,"STICKER_PACK_NAME="+process.argv[1]))' "$nome"
     fi
