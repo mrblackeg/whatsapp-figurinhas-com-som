@@ -113,6 +113,8 @@ let silentReconnects = 0;
 /** Conexão descartada pelo vigia: o handler de close dela não deve reagendar nada. */
 let discardedSocket: WASocket | undefined;
 let watchdogTimer: NodeJS.Timeout | undefined;
+/** Reabertura do vigia em andamento: não dispara outra por cima. */
+let watchdogBusy = false;
 let updateTimer: NodeJS.Timeout | undefined;
 let stopping = false;
 /** Baixando uma versão nova: pedidos novos esperam o bot reabrir. */
@@ -891,7 +893,10 @@ const row = (name: string, value: string) => `*${name}*${' '.repeat(Math.max(1, 
 function startWatchdog(): void {
   if (watchdogTimer) return;
   watchdogTimer = setInterval(() => {
-    const action = watchdogAction({ online, lastEventAt, silentReconnects }, Date.now(), WATCHDOG_IDLE_MINUTES * 60_000);
+    // Uma reabertura de cada vez: sem isso, um reconnect que demora abriria uma conexão por minuto.
+    if (watchdogBusy || updating || stopping) return;
+    const socketOpen = socket?.ws ? socket.ws.isOpen : undefined;
+    const action = watchdogAction({ online, lastEventAt, silentReconnects, socketOpen }, Date.now(), WATCHDOG_IDLE_MINUTES * 60_000);
     if (action === 'ok') return;
     const idle = Math.round((Date.now() - lastEventAt) / 60_000);
     if (action === 'repair') {
@@ -902,10 +907,17 @@ function startWatchdog(): void {
       return;
     }
     silentReconnects++;
-    log.warn('أعيد فتح الاتصال', `لم يصل أي حدث من واتساب منذ ${idle} دقيقة`);
+    // A conexão nova ganha a janela inteira antes da próxima tentativa (senão o vigia reabriria a cada minuto).
+    lastEventAt = Date.now();
+    const motivo = socketOpen === false ? 'o socket fechou sem avisar' : `sem eventos há ${idle} min`;
+    if (silentReconnects === 1) log.info('أعيد فتح الاتصال', motivo);
+    else log.warn('أعيد فتح الاتصال', `${motivo} · المحاولة ${silentReconnects}`);
     const dead = socket;
     discardedSocket = dead;
-    connect().catch(error => logError('فشل إعادة الفتح من المراقب', error, technicalText(error)));
+    watchdogBusy = true;
+    connect()
+      .catch(error => logError('فشل إعادة الفتح من المراقب', error, technicalText(error)))
+      .finally(() => { watchdogBusy = false; });
     try { dead?.end(undefined); } catch { /* a conexão já tinha caído */ }
   }, WATCHDOG_CHECK_MS);
   watchdogTimer.unref?.();

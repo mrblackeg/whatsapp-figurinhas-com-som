@@ -1,7 +1,12 @@
 #!/data/data/com.termux/files/usr/bin/sh
 # Termux:Boot — شغّل البوت تلقائياً بعد إعادة تشغيل الهاتف.
-# التثبيت: pkg install -y termux-boot، ثم انسخ هذا الملف إلى ~/.termux/boot/ واجعله قابلاً للتنفيذ.
+# التثبيت: تطبيق Termux:Boot من F-Droid (ليس حزمة pkg)، افتحه مرة واحدة،
+# ثم انسخ هذا الملف إلى ~/.termux/boot/ واجعله قابلاً للتنفيذ: chmod +x
 # عدّل المسار أدناه إذا كان مجلد المشروع في مكان آخر.
+: "${PREFIX:=/data/data/com.termux/files/usr}"
+export PATH="$PREFIX/bin:$PATH"
+
+# بدون قفل الاستيقاظ يوقف أندرويد العملية عند إطفاء الشاشة.
 command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
 
 LOG="$HOME/.figurinhas/boot.log"
